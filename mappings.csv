@@ -1,0 +1,24 @@
+company,metric,status,source,tag,segments,first_period,last_period
+Netflix,revenue,mapped,company_facts,Revenues,,2024-01-01,2025-12-31
+Netflix,operating_income,mapped,company_facts,OperatingIncomeLoss,,2024-01-01,2025-12-31
+Netflix,net_income,mapped,company_facts,NetIncomeLoss,,2024-01-01,2025-12-31
+Netflix,diluted_eps,mapped,company_facts,EarningsPerShareDiluted,,2024-01-01,2025-12-31
+Netflix,diluted_shares,mapped,company_facts,WeightedAverageNumberOfDilutedSharesOutstanding,,2024-01-01,2025-12-31
+Netflix,total_assets,mapped,company_facts,Assets,,2024-01-01,2025-12-31
+Netflix,total_liabilities,mapped,company_facts,Liabilities,,2024-01-01,2025-12-31
+Netflix,total_equity,mapped,company_facts,StockholdersEquity,,2024-01-01,2025-12-31
+Netflix,operating_cash_flow,mapped,company_facts,NetCashProvidedByUsedInOperatingActivities,,2024-01-01,2025-12-31
+Netflix,purchases_of_property_and_equipment,mapped,company_facts,PaymentsToAcquirePropertyPlantAndEquipment,,2024-01-01,2025-12-31
+Netflix,revenue,mapped,notes,Revenues,Geographical=UnitedStatesAndCanada;ProductOrService=Streaming;,2024-01-01,2025-12-31
+JPMorgan Chase,revenue,mapped,company_facts,RevenuesNetOfInterestExpense,,2024-01-01,2025-12-31
+JPMorgan Chase,operating_income,not_reported,company_facts,OperatingIncomeLoss,,2024-01-01,2025-12-31
+JPMorgan Chase,net_income,mapped,company_facts,NetIncomeLoss,,2024-01-01,2025-12-31
+JPMorgan Chase,diluted_eps,mapped,company_facts,EarningsPerShareDiluted,,2024-01-01,2025-12-31
+JPMorgan Chase,diluted_shares,mapped,company_facts,WeightedAverageNumberOfDilutedSharesOutstanding,,2024-01-01,2025-12-31
+JPMorgan Chase,total_assets,mapped,company_facts,Assets,,2024-01-01,2025-12-31
+JPMorgan Chase,total_liabilities,mapped,company_facts,Liabilities,,2024-01-01,2025-12-31
+JPMorgan Chase,total_equity,mapped,company_facts,StockholdersEquity,,2024-01-01,2025-12-31
+JPMorgan Chase,operating_cash_flow,mapped,company_facts,NetCashProvidedByUsedInOperatingActivities,,2024-01-01,2025-12-31
+JPMorgan Chase,purchases_of_property_and_equipment,not_reported,company_facts,PaymentsToAcquirePropertyPlantAndEquipment,,2024-01-01,2025-12-31
+JPMorgan Chase,net_income_to_common_stockholders,mapped,company_facts,NetIncomeLossAvailableToCommonStockholdersDiluted,,2024-01-01,2025-12-31
+JPMorgan Chase,net_revenue,mapped,notes,RevenuesNetOfInterestExpense,BusinessSegments=ConsumerCommunityBanking;ConsolidationItems=OperatingSegments;,2024-01-01,2025-12-31
