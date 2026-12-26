@@ -1,11 +1,11 @@
 accession_number,check,statement,status,detail
-0000320187-26-000037,page,UNAUDITED CONDENSED CONSOLIDATED STATEMENTS OF INCOME,passed,"R2.htm: 60 numbers match the filed data, 0 flagged"
-0000320187-26-000037,page,UNAUDITED CONDENSED CONSOLIDATED STATEMENTS OF COMPREHENSIVE INCOME,passed,"R3.htm: 24 numbers match the filed data, 0 flagged"
-0000320187-26-000037,page,UNAUDITED CONDENSED CONSOLIDATED BALANCE SHEETS,passed,"R4.htm: 60 numbers match the filed data, 0 flagged"
-0000320187-26-000037,page,UNAUDITED CONDENSED CONSOLIDATED BALANCE SHEETS (Parenthetical),passed,"R5.htm: 4 numbers match the filed data, 0 flagged"
-0000320187-26-000037,page,UNAUDITED CONDENSED CONSOLIDATED STATEMENTS OF CASH FLOWS,passed,"R6.htm: 58 numbers match the filed data, 0 flagged"
-0000320187-26-000037,page,UNAUDITED CONDENSED CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY,passed,"R7.htm: 132 numbers match the filed data, 0 flagged"
-0000320187-26-000037,page,UNAUDITED CONDENSED CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY (Parenthetical),passed,"R8.htm: 6 numbers match the filed data, 0 flagged"
+0000320187-26-000037,page,UNAUDITED CONDENSED CONSOLIDATED STATEMENTS OF INCOME,passed,"R2.htm: 60 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000320187-26-000037,page,UNAUDITED CONDENSED CONSOLIDATED STATEMENTS OF COMPREHENSIVE INCOME,passed,"R3.htm: 24 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000320187-26-000037,page,UNAUDITED CONDENSED CONSOLIDATED BALANCE SHEETS,passed,"R4.htm: 60 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000320187-26-000037,page,UNAUDITED CONDENSED CONSOLIDATED BALANCE SHEETS (Parenthetical),passed,"R5.htm: 4 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000320187-26-000037,page,UNAUDITED CONDENSED CONSOLIDATED STATEMENTS OF CASH FLOWS,passed,"R6.htm: 58 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000320187-26-000037,page,UNAUDITED CONDENSED CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY,passed,"R7.htm: 132 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000320187-26-000037,page,UNAUDITED CONDENSED CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY (Parenthetical),passed,"R8.htm: 6 numbers match the filed data, 0 flagged, 0 ambiguous"
 0000320187-26-000037,printed statement,UNAUDITED CONDENSED CONSOLIDATED STATEMENTS OF INCOME,passed,all 60 tagged numbers collected
 0000320187-26-000037,printed statement,UNAUDITED CONDENSED CONSOLIDATED STATEMENTS OF COMPREHENSIVE INCOME,passed,all 24 tagged numbers collected
 0000320187-26-000037,printed statement,UNAUDITED CONDENSED CONSOLIDATED BALANCE SHEETS,passed,all 64 tagged numbers collected

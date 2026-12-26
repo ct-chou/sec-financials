@@ -1,11 +1,11 @@
 accession_number,check,statement,status,detail
-0001628280-26-008131,page,Consolidated Statements of Income,passed,"R3.htm: 93 numbers match the filed data, 0 flagged"
-0001628280-26-008131,page,Consolidated Statements of Comprehensive Income,passed,"R4.htm: 27 numbers match the filed data, 0 flagged"
-0001628280-26-008131,page,Consolidated Balance Sheets,passed,"R5.htm: 78 numbers match the filed data, 0 flagged"
-0001628280-26-008131,page,Consolidated Balance Sheets (Parenthetical),passed,"R6.htm: 54 numbers match the filed data, 0 flagged"
-0001628280-26-008131,page,Consolidated Statements of Changes in Stockholders' Equity,passed,"R7.htm: 68 numbers match the filed data, 0 flagged"
-0001628280-26-008131,page,Consolidated Statements of Changes in Stockholders' Equity (Parenthetical),passed,"R8.htm: 3 numbers match the filed data, 0 flagged"
-0001628280-26-008131,page,Consolidated Statements of Cash Flows,passed,"R9.htm: 138 numbers match the filed data, 0 flagged"
+0001628280-26-008131,page,Consolidated Statements of Income,passed,"R3.htm: 93 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001628280-26-008131,page,Consolidated Statements of Comprehensive Income,passed,"R4.htm: 27 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001628280-26-008131,page,Consolidated Balance Sheets,passed,"R5.htm: 78 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001628280-26-008131,page,Consolidated Balance Sheets (Parenthetical),passed,"R6.htm: 54 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001628280-26-008131,page,Consolidated Statements of Changes in Stockholders' Equity,passed,"R7.htm: 68 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001628280-26-008131,page,Consolidated Statements of Changes in Stockholders' Equity (Parenthetical),passed,"R8.htm: 3 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001628280-26-008131,page,Consolidated Statements of Cash Flows,passed,"R9.htm: 138 numbers match the filed data, 0 flagged, 0 ambiguous"
 0001628280-26-008131,printed statement,Consolidated Statements of Income,passed,all 93 tagged numbers collected
 0001628280-26-008131,printed statement,Consolidated Statements of Comprehensive Income,passed,all 27 tagged numbers collected
 0001628280-26-008131,printed statement,Consolidated Balance Sheets,passed,all 120 tagged numbers collected

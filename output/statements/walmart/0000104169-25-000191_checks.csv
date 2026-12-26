@@ -1,15 +1,15 @@
 accession_number,check,statement,status,detail
-0000104169-25-000191,page,Condensed Consolidated Statements of Income,passed,"R2.htm: 82 numbers match the filed data, 0 flagged"
-0000104169-25-000191,page,Condensed Consolidated Statements of Comprehensive Income,passed,"R3.htm: 44 numbers match the filed data, 0 flagged"
-0000104169-25-000191,page,Condensed Consolidated Balance Sheets,passed,"R4.htm: 99 numbers match the filed data, 0 flagged"
-0000104169-25-000191,page,Condensed Consolidated Statements of Shareholders' Equity,flagged,"R5.htm: 263 numbers match the filed data, 8 flagged"
-0000104169-25-000191,page,Condensed Consolidated Statements of Shareholders' Equity (Parenthetical),passed,"R6.htm: 4 numbers match the filed data, 0 flagged"
-0000104169-25-000191,page,Condensed Consolidated Statements of Cash Flows,passed,"R7.htm: 54 numbers match the filed data, 0 flagged"
+0000104169-25-000191,page,Condensed Consolidated Statements of Income,passed,"R2.htm: 82 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000104169-25-000191,page,Condensed Consolidated Statements of Comprehensive Income,passed,"R3.htm: 44 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000104169-25-000191,page,Condensed Consolidated Balance Sheets,passed,"R4.htm: 99 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000104169-25-000191,page,Condensed Consolidated Statements of Shareholders' Equity,ambiguous,"R5.htm: 263 numbers match the filed data, 0 flagged, 8 ambiguous"
+0000104169-25-000191,page,Condensed Consolidated Statements of Shareholders' Equity (Parenthetical),passed,"R6.htm: 4 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000104169-25-000191,page,Condensed Consolidated Statements of Cash Flows,passed,"R7.htm: 54 numbers match the filed data, 0 flagged, 0 ambiguous"
 0000104169-25-000191,printed statement,Condensed Consolidated Statements of Income,passed,all 82 tagged numbers collected
 0000104169-25-000191,printed statement,Condensed Consolidated Statements of Comprehensive Income,passed,all 44 tagged numbers collected
 0000104169-25-000191,printed statement,Condensed Consolidated Balance Sheets,passed,all 99 tagged numbers collected
-0000104169-25-000191,printed statement,Condensed Consolidated Statements of Shareholders' Equity,flagged,"printed but not collected: us-gaap_CommonStockSharesOutstanding ('', '2024-01-31', (('us-gaap:StatementEquityComponentsAxis', 'us-gaap:CommonStockMember'),))"
-0000104169-25-000191,printed statement,Condensed Consolidated Statements of Shareholders' Equity,flagged,"printed but not collected: us-gaap_CommonStockSharesOutstanding ('', '2025-01-31', (('us-gaap:StatementEquityComponentsAxis', 'us-gaap:CommonStockMember'),))"
+0000104169-25-000191,printed statement,Condensed Consolidated Statements of Shareholders' Equity,ambiguous,"printed, but no row could be matched to it: us-gaap_CommonStockSharesOutstanding ('', '2024-01-31', (('us-gaap:StatementEquityComponentsAxis', 'us-gaap:CommonStockMember'),))"
+0000104169-25-000191,printed statement,Condensed Consolidated Statements of Shareholders' Equity,ambiguous,"printed, but no row could be matched to it: us-gaap_CommonStockSharesOutstanding ('', '2025-01-31', (('us-gaap:StatementEquityComponentsAxis', 'us-gaap:CommonStockMember'),))"
 0000104169-25-000191,printed statement,Condensed Consolidated Statements of Shareholders' Equity,information,"on the SEC's page, but printed elsewhere in the filing: us-gaap_OtherComprehensiveIncomeLossNetOfTax ('2024-02-01', '2024-10-31', ())"
 0000104169-25-000191,printed statement,Condensed Consolidated Statements of Shareholders' Equity,information,"on the SEC's page, but printed elsewhere in the filing: us-gaap_OtherComprehensiveIncomeLossNetOfTax ('2025-02-01', '2025-10-31', ())"
 0000104169-25-000191,printed statement,Condensed Consolidated Statements of Cash Flows,passed,all 54 tagged numbers collected

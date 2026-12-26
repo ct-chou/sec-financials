@@ -10,6 +10,11 @@ standard library only. There are three parts:
 - **Mapped figures** (`collector.py`): the optional analytical layer from the pilot,
   driven by `mappings.csv`. See [Financial-Data-Pilot.md](Financial-Data-Pilot.md).
 
+**Principle:** present what was filed, as it was filed. If something is ambiguous, label
+it `ambiguous` and stop there: no diagnosis, no company-specific rule, no guess. An agent
+or analyst looks into it and notes the conclusion. Change the code only for errors in
+reading, not to interpret a company's layout.
+
 ```bash
 export SEC_USER_AGENT="Your Name you@example.com"
 python3 download.py                      # network; keeps files already saved
@@ -33,6 +38,9 @@ so on). `output/statements/<company>/<accession>.csv` has one row per filled cel
   printed sign. `filed_value` is the XBRL fact, whose sign can differ.
 - `row`, `column`, `level`, `section` and `column_heading` keep the layout. Headings
   have `row_type` `heading` or `section` and no value.
+- `check_status` is `passed`, `flagged` (the number differs from the filed data or could
+  not be read) or `ambiguous` (it does not lead to exactly one filed figure; `displayed`
+  is kept and `value` is blank).
 - `dimensions` is blank for whole-company figures. The same tag can appear twice on a
   page, so do not look figures up by tag alone.
 - Opening balances carry their own date, not the column's.
@@ -90,17 +98,9 @@ Nike was the first company the code had not been built on. Run with the code fro
 Run with the code frozen (commit 41addee); only `companies.csv` and `filings.csv`
 changed, and the outputs here are what that code produced.
 
-- **10-K:** all 394 numbers passed. **10-Q:** 546 passed and 8 were flagged, with their
-  values left blank.
-- **Cause:** all 8 are share counts in the shareholders' equity statement, on rows the
-  SEC's page labels "Beginning balance (in shares)" with no date, so the code could not
-  date them. Six repeat a count collected on a dated row. Two are collected nowhere else
-  on that statement: 8,054 million at 2024-01-31 and 8,024 million at 2025-01-31.
+- **Statements:** 940 of 948 numbers passed. Eight share counts in the 10-Q's equity
+  statement are on rows without a date, so they are marked ambiguous.
 - **Documents:** all collected; no garbled pages.
-- **Not fixed, on purpose:** the 8 numbers are shown as printed, with the value and date
-  left blank. Dating a row from its neighbours suits this layout but could mislabel
-  another company's, so that judgement is left to the reader. The tests accept these 8
-  and fail on any other.
 
 ## Where the pilot goes beyond its spec
 

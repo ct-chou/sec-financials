@@ -5,8 +5,9 @@ cell of each page becomes a row that keeps the original label, order, text and s
 
 Every number is verified, not searched for: the page layout and the filing's own
 presentation file say which tag, period and breakdown a cell must be, and that one
-fact is looked up in the filing's XBRL data and compared. Anything that cannot be
-settled is flagged.
+fact is looked up in the filing's XBRL data and compared. A number
+that differs from its fact is flagged. A number that does not lead to exactly one fact
+is ambiguous: it is shown as printed and left for the reader to look into.
 
     output/statements/<company>/<accession>.csv          the statements
     output/statements/<company>/<accession>_checks.csv   what was checked
@@ -45,6 +46,7 @@ CURRENCIES = {"$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY"}
 MONTHS = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec"
 # The SEC's pages write "Feb. 28, 2026" but "May 31, 2026".
 DATE = re.compile(rf"\b({MONTHS})\.? (\d{{2}}), (\d{{4}})")
+AMBIGUOUS = "Ambiguous: shown as printed. Check the original."
 # Text the SEC's renderer appends to a company's own label.
 ADDED = re.compile(rf" at (?:{MONTHS})\.? \d{{2}}, \d{{4}}$| \((?:in|shares|usd)[^()]*\)$",
                    re.IGNORECASE)
@@ -329,6 +331,7 @@ class PageReader:
         self.columns, self.body = read_columns(table)
         self.used = {}  # (tag, context) -> facts, for every verified cell
         self.starts = {}
+        self.ambiguous = set()  # tags of the ambiguous cells
         self.lines = defaultdict(list)  # fact -> CSV rows holding it
 
     def node(self, tag, label):
@@ -384,19 +387,6 @@ class PageReader:
         best = [(c, u) for c, u in found if len(u) == fewest]
         return [c for c, _ in best], best[0][1]
 
-    def unconfirmed(self, tag, period, count):
-        """Why a number is shown as printed without a value or date."""
-        needs_day = all(not c[0] for c in self.filing.facts.get(tag, ()))
-        if count:
-            reason = (f"{count} tagged figures in the filing fit this row and column, "
-                      "so none was chosen")
-        elif not period[1] and not period[2] or needs_day and not period[2]:
-            reason = ("No date was found for this row and column, so it could not be "
-                      "confirmed")
-        else:
-            reason = "No tagged figure in the filing fits this row, column and date"
-        return f"Shown as printed. {reason}. Check the original."
-
     def verify(self, cell_row, tag, period, headings, roles):
         """Fill in a cell's value from its text, then test it against the filing."""
         problems = []
@@ -406,7 +396,7 @@ class PageReader:
         number, percent = parsed
         contexts, unexplained = self.matching_contexts(tag, period, headings)
         if len(contexts) != 1:
-            return [self.unconfirmed(tag, period, len(contexts))]
+            return [AMBIGUOUS]
         context = contexts[0]
         facts = self.filing.facts[tag][context]
         for heading in unexplained:
@@ -492,9 +482,12 @@ class PageReader:
                                            self.period(column, roles, span),
                                            headings, roles)
                 if problems:
-                    result["check_status"] = "flagged"
+                    result["check_status"] = ("ambiguous" if problems == [AMBIGUOUS]
+                                              else "flagged")
                 result["note"] = "; ".join(problems + ([markers] if markers else []))
                 output.append(result)
+                if result["check_status"] == "ambiguous":
+                    self.ambiguous.add(first["tag"])
                 if result["period_end"]:
                     self.lines[self.key(result)].append(result)
         return output
@@ -585,7 +578,12 @@ def check_printed(filing, readers):
         absent = sorted(set(printed) - collected)
         wrong = sorted(k for k, v in printed.items() if v is None
                        or v not in {f[0] for f in filing.facts[k[0]][k[1]]})
-        problems = [f"printed but not collected: {t} {c}" for t, c in absent]
+        unclear = [k for k in absent if k[0] in reader.ambiguous]
+        results += [("printed statement", reader.name, "ambiguous",
+                     f"printed, but no row could be matched to it: {t} {c}")
+                    for t, c in unclear]
+        problems = [f"printed but not collected: {t} {c}" for t, c in absent
+                    if t not in reader.ambiguous]
         problems += [f"printed value differs or is unreadable: {t} {c}"
                      for t, c in wrong]
         problems += [f"collected but not printed in the filing: {t} {c}"
@@ -594,7 +592,7 @@ def check_printed(filing, readers):
             problems.append("the printed statement was not found")
         for problem in problems:
             results.append(("printed statement", reader.name, "flagged", problem))
-        if not problems:
+        if not problems and not unclear:
             results.append(("printed statement", reader.name, "passed",
                             f"all {len(printed)} tagged numbers collected"))
         for t, c in elsewhere:
@@ -652,9 +650,10 @@ def process(filing):
         readers.append(reader)
         rows += page_rows
         counts = Counter(r["check_status"] for r in page_rows if r["row_type"] == "value")
-        checks.append(("page", name, "flagged" if counts["flagged"] else "passed",
+        checks.append(("page", name, next(
+            (s for s in ("flagged", "ambiguous") if counts[s]), "passed"),
                        f"{page}: {counts['passed']} numbers match the filed data, "
-                       f"{counts['flagged']} flagged"))
+                       f"{counts['flagged']} flagged, {counts['ambiguous']} ambiguous"))
     checks += check_printed(filing, readers) + check_sums(filing, readers)
     return rows, [dict(zip(CHECK_FIELDS, (filing.info["accession_number"], *c)))
                   for c in checks]
@@ -697,7 +696,8 @@ def main():
         numbers = Counter(r["check_status"] for r in rows if r["row_type"] == "value")
         results = Counter((c["check"], c["status"]) for c in checks)
         print(f"{info['company']} {info['form_type']} {info['period_end']}: "
-              f"{numbers['passed']} numbers passed, {numbers['flagged']} flagged")
+              f"{numbers['passed']} numbers passed, {numbers['flagged']} flagged, "
+              f"{numbers['ambiguous']} ambiguous")
         print("  " + ", ".join(f"{check} {status}: {n}" for (check, status), n
                                in sorted(results.items())))
         flagged += numbers["flagged"] + sum(c["status"] == "flagged" for c in checks)

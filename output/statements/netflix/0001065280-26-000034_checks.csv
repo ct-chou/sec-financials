@@ -1,11 +1,11 @@
 accession_number,check,statement,status,detail
-0001065280-26-000034,page,CONSOLIDATED STATEMENTS OF OPERATIONS,passed,"R3.htm: 45 numbers match the filed data, 0 flagged"
-0001065280-26-000034,page,CONSOLIDATED STATEMENTS OF COMPREHENSIVE INCOME (Parenthetical),passed,"R4.htm: 12 numbers match the filed data, 0 flagged"
-0001065280-26-000034,page,CONSOLIDATED STATEMENTS OF CASH FLOWS,passed,"R5.htm: 96 numbers match the filed data, 0 flagged"
-0001065280-26-000034,page,CONSOLIDATED BALANCE SHEETS,passed,"R6.htm: 50 numbers match the filed data, 0 flagged"
-0001065280-26-000034,page,CONSOLIDATED BALANCE SHEETS (Parenthetical),passed,"R7.htm: 18 numbers match the filed data, 0 flagged"
-0001065280-26-000034,page,CONSOLIDATED STATEMENTS OF STOCKHOLDERS??? EQUITY,passed,"R8.htm: 72 numbers match the filed data, 0 flagged"
-0001065280-26-000034,page,CONSOLIDATED STATEMENTS OF COMPREHENSIVE INCOME,passed,"R9.htm: 27 numbers match the filed data, 0 flagged"
+0001065280-26-000034,page,CONSOLIDATED STATEMENTS OF OPERATIONS,passed,"R3.htm: 45 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001065280-26-000034,page,CONSOLIDATED STATEMENTS OF COMPREHENSIVE INCOME (Parenthetical),passed,"R4.htm: 12 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001065280-26-000034,page,CONSOLIDATED STATEMENTS OF CASH FLOWS,passed,"R5.htm: 96 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001065280-26-000034,page,CONSOLIDATED BALANCE SHEETS,passed,"R6.htm: 50 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001065280-26-000034,page,CONSOLIDATED BALANCE SHEETS (Parenthetical),passed,"R7.htm: 18 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001065280-26-000034,page,CONSOLIDATED STATEMENTS OF STOCKHOLDERS??? EQUITY,passed,"R8.htm: 72 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001065280-26-000034,page,CONSOLIDATED STATEMENTS OF COMPREHENSIVE INCOME,passed,"R9.htm: 27 numbers match the filed data, 0 flagged, 0 ambiguous"
 0001065280-26-000034,printed statement,CONSOLIDATED STATEMENTS OF OPERATIONS,passed,all 45 tagged numbers collected
 0001065280-26-000034,printed statement,CONSOLIDATED STATEMENTS OF CASH FLOWS,passed,all 94 tagged numbers collected
 0001065280-26-000034,printed statement,CONSOLIDATED BALANCE SHEETS,passed,all 68 tagged numbers collected

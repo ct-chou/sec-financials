@@ -1,11 +1,11 @@
 accession_number,check,statement,status,detail
-0000320187-26-000088,page,CONSOLIDATED STATEMENTS OF INCOME,passed,"R3.htm: 45 numbers match the filed data, 0 flagged"
-0000320187-26-000088,page,CONSOLIDATED STATEMENTS OF COMPREHENSIVE INCOME,passed,"R4.htm: 18 numbers match the filed data, 0 flagged"
-0000320187-26-000088,page,CONSOLIDATED BALANCE SHEETS,passed,"R5.htm: 58 numbers match the filed data, 0 flagged"
-0000320187-26-000088,page,CONSOLIDATED BALANCE SHEETS (Parenthetical),passed,"R6.htm: 4 numbers match the filed data, 0 flagged"
-0000320187-26-000088,page,CONSOLIDATED STATEMENTS OF CASH FLOWS,passed,"R7.htm: 90 numbers match the filed data, 0 flagged"
-0000320187-26-000088,page,CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY,passed,"R8.htm: 94 numbers match the filed data, 0 flagged"
-0000320187-26-000088,page,CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY (Parenthetical),passed,"R9.htm: 6 numbers match the filed data, 0 flagged"
+0000320187-26-000088,page,CONSOLIDATED STATEMENTS OF INCOME,passed,"R3.htm: 45 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000320187-26-000088,page,CONSOLIDATED STATEMENTS OF COMPREHENSIVE INCOME,passed,"R4.htm: 18 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000320187-26-000088,page,CONSOLIDATED BALANCE SHEETS,passed,"R5.htm: 58 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000320187-26-000088,page,CONSOLIDATED BALANCE SHEETS (Parenthetical),passed,"R6.htm: 4 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000320187-26-000088,page,CONSOLIDATED STATEMENTS OF CASH FLOWS,passed,"R7.htm: 90 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000320187-26-000088,page,CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY,passed,"R8.htm: 94 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000320187-26-000088,page,CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY (Parenthetical),passed,"R9.htm: 6 numbers match the filed data, 0 flagged, 0 ambiguous"
 0000320187-26-000088,printed statement,CONSOLIDATED STATEMENTS OF INCOME,passed,all 45 tagged numbers collected
 0000320187-26-000088,printed statement,CONSOLIDATED STATEMENTS OF COMPREHENSIVE INCOME,passed,all 18 tagged numbers collected
 0000320187-26-000088,printed statement,CONSOLIDATED BALANCE SHEETS,passed,all 62 tagged numbers collected

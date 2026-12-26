@@ -1,10 +1,10 @@
 accession_number,check,statement,status,detail
-0000104169-26-000055,page,Consolidated Statements of Income,passed,"R3.htm: 63 numbers match the filed data, 0 flagged"
-0000104169-26-000055,page,Consolidated Statements of Comprehensive Income,passed,"R4.htm: 27 numbers match the filed data, 0 flagged"
-0000104169-26-000055,page,Consolidated Balance Sheets,passed,"R5.htm: 64 numbers match the filed data, 0 flagged"
-0000104169-26-000055,page,Consolidated Statements of Shareholders' Equity,passed,"R6.htm: 138 numbers match the filed data, 0 flagged"
-0000104169-26-000055,page,Consolidated Statements of Shareholders' Equity (Parenthetical),passed,"R7.htm: 3 numbers match the filed data, 0 flagged"
-0000104169-26-000055,page,Consolidated Statements of Cash Flows,passed,"R8.htm: 99 numbers match the filed data, 0 flagged"
+0000104169-26-000055,page,Consolidated Statements of Income,passed,"R3.htm: 63 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000104169-26-000055,page,Consolidated Statements of Comprehensive Income,passed,"R4.htm: 27 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000104169-26-000055,page,Consolidated Balance Sheets,passed,"R5.htm: 64 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000104169-26-000055,page,Consolidated Statements of Shareholders' Equity,passed,"R6.htm: 138 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000104169-26-000055,page,Consolidated Statements of Shareholders' Equity (Parenthetical),passed,"R7.htm: 3 numbers match the filed data, 0 flagged, 0 ambiguous"
+0000104169-26-000055,page,Consolidated Statements of Cash Flows,passed,"R8.htm: 99 numbers match the filed data, 0 flagged, 0 ambiguous"
 0000104169-26-000055,printed statement,Consolidated Statements of Income,passed,all 63 tagged numbers collected
 0000104169-26-000055,printed statement,Consolidated Statements of Comprehensive Income,passed,all 27 tagged numbers collected
 0000104169-26-000055,printed statement,Consolidated Balance Sheets,passed,all 64 tagged numbers collected

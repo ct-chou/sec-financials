@@ -1,11 +1,11 @@
 accession_number,check,statement,status,detail
-0001628280-25-048859,page,Consolidated Statements of Income (Unaudited),passed,"R2.htm: 124 numbers match the filed data, 0 flagged"
-0001628280-25-048859,page,Consolidated Statements of Comprehensive Income (Unaudited),passed,"R3.htm: 36 numbers match the filed data, 0 flagged"
-0001628280-25-048859,page,Consolidated Balance Sheets (Unaudited),passed,"R4.htm: 78 numbers match the filed data, 0 flagged"
-0001628280-25-048859,page,Consolidated Balance Sheets (Unaudited) (Parenthetical),passed,"R5.htm: 54 numbers match the filed data, 0 flagged"
-0001628280-25-048859,page,Consolidated Statements of Changes in Stockholders' Equity (Unaudited),passed,"R6.htm: 102 numbers match the filed data, 0 flagged"
-0001628280-25-048859,page,Consolidated Statements of Changes in Stockholders' Equity (Unaudited) (Parenthetical),passed,"R7.htm: 4 numbers match the filed data, 0 flagged"
-0001628280-25-048859,page,Consolidated Statements of Cash Flows (Unaudited),passed,"R8.htm: 92 numbers match the filed data, 0 flagged"
+0001628280-25-048859,page,Consolidated Statements of Income (Unaudited),passed,"R2.htm: 124 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001628280-25-048859,page,Consolidated Statements of Comprehensive Income (Unaudited),passed,"R3.htm: 36 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001628280-25-048859,page,Consolidated Balance Sheets (Unaudited),passed,"R4.htm: 78 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001628280-25-048859,page,Consolidated Balance Sheets (Unaudited) (Parenthetical),passed,"R5.htm: 54 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001628280-25-048859,page,Consolidated Statements of Changes in Stockholders' Equity (Unaudited),passed,"R6.htm: 102 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001628280-25-048859,page,Consolidated Statements of Changes in Stockholders' Equity (Unaudited) (Parenthetical),passed,"R7.htm: 4 numbers match the filed data, 0 flagged, 0 ambiguous"
+0001628280-25-048859,page,Consolidated Statements of Cash Flows (Unaudited),passed,"R8.htm: 92 numbers match the filed data, 0 flagged, 0 ambiguous"
 0001628280-25-048859,printed statement,Consolidated Statements of Income (Unaudited),passed,all 124 tagged numbers collected
 0001628280-25-048859,printed statement,Consolidated Statements of Comprehensive Income (Unaudited),passed,all 36 tagged numbers collected
 0001628280-25-048859,printed statement,Consolidated Balance Sheets (Unaudited),passed,all 120 tagged numbers collected
