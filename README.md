@@ -71,6 +71,19 @@ PDF text needs `pdftotext` (poppler-utils) when downloading, and nothing after t
 Investor presentations are included only if filed with the SEC. Earnings call
 transcripts are not collected.
 
+## Nike test: not passed
+
+Nike was added to `companies.csv` and `filings.csv` only; no code or tests were changed.
+The outputs here are what the frozen code produced.
+
+- **Statements:** 406 numbers passed and 253 were flagged, with their values left blank.
+  Every flagged column is dated in May. `statements.py` expects a full stop after the
+  month, as in "Feb. 28", and the SEC writes "May 31" without one.
+- **Annual report:** 188 of the PDF's 196 pages came out as garbled text, and nothing
+  reported it. The PDF is at the link in `output/documents.csv`.
+- **Tests:** 5 of 55 fail. Two fail because of the May problem. Three expect lists or
+  counts that hold only the pilot companies.
+
 ## Where the pilot goes beyond its spec
 
 - `filings.csv` lists which filings to read. Two Netflix filings beyond the pilot four

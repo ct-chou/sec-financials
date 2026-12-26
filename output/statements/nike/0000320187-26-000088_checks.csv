@@ -1,0 +1,22 @@
+accession_number,check,statement,status,detail
+0000320187-26-000088,page,CONSOLIDATED STATEMENTS OF INCOME,flagged,"R3.htm: 0 numbers match the filed data, 45 flagged"
+0000320187-26-000088,page,CONSOLIDATED STATEMENTS OF COMPREHENSIVE INCOME,flagged,"R4.htm: 0 numbers match the filed data, 18 flagged"
+0000320187-26-000088,page,CONSOLIDATED BALANCE SHEETS,flagged,"R5.htm: 0 numbers match the filed data, 58 flagged"
+0000320187-26-000088,page,CONSOLIDATED BALANCE SHEETS (Parenthetical),flagged,"R6.htm: 0 numbers match the filed data, 4 flagged"
+0000320187-26-000088,page,CONSOLIDATED STATEMENTS OF CASH FLOWS,flagged,"R7.htm: 0 numbers match the filed data, 90 flagged"
+0000320187-26-000088,page,CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY,passed,"R8.htm: 94 numbers match the filed data, 0 flagged"
+0000320187-26-000088,page,CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY (Parenthetical),flagged,"R9.htm: 0 numbers match the filed data, 6 flagged"
+0000320187-26-000088,printed statement,CONSOLIDATED STATEMENTS OF INCOME,flagged,the printed statement was not found
+0000320187-26-000088,printed statement,CONSOLIDATED STATEMENTS OF COMPREHENSIVE INCOME,flagged,the printed statement was not found
+0000320187-26-000088,printed statement,CONSOLIDATED BALANCE SHEETS,flagged,the printed statement was not found
+0000320187-26-000088,printed statement,CONSOLIDATED STATEMENTS OF CASH FLOWS,flagged,the printed statement was not found
+0000320187-26-000088,printed statement,CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY,flagged,"printed but not collected: us-gaap_CommonStockDividendsPerShareDeclared ('2023-06-01', '2024-05-31', ())"
+0000320187-26-000088,printed statement,CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY,flagged,"printed but not collected: us-gaap_CommonStockDividendsPerShareDeclared ('2024-06-01', '2025-05-31', ())"
+0000320187-26-000088,printed statement,CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY,flagged,"printed but not collected: us-gaap_CommonStockDividendsPerShareDeclared ('2025-06-01', '2026-05-31', ())"
+0000320187-26-000088,printed statement,CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY,flagged,"printed but not collected: us-gaap_PreferredStockDividendsPerShareDeclared ('2023-06-01', '2024-05-31', ())"
+0000320187-26-000088,printed statement,CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY,flagged,"printed but not collected: us-gaap_PreferredStockDividendsPerShareDeclared ('2024-06-01', '2025-05-31', ())"
+0000320187-26-000088,printed statement,CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY,flagged,"printed but not collected: us-gaap_PreferredStockDividendsPerShareDeclared ('2025-06-01', '2026-05-31', ())"
+0000320187-26-000088,printed statement,CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY,information,"on the SEC's page, but printed elsewhere in the filing: us-gaap_CommonStockSharesOutstanding ('', '2025-05-31', (('us-gaap:StatementClassOfStockAxis', 'us-gaap:CommonClassAMember'),))"
+0000320187-26-000088,printed statement,CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY,information,"on the SEC's page, but printed elsewhere in the filing: us-gaap_CommonStockSharesOutstanding ('', '2025-05-31', (('us-gaap:StatementClassOfStockAxis', 'us-gaap:CommonClassBMember'),))"
+0000320187-26-000088,printed statement,CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY,information,"on the SEC's page, but printed elsewhere in the filing: us-gaap_CommonStockSharesOutstanding ('', '2026-05-31', (('us-gaap:StatementClassOfStockAxis', 'us-gaap:CommonClassAMember'),))"
+0000320187-26-000088,printed statement,CONSOLIDATED STATEMENTS OF SHAREHOLDERS' EQUITY,information,"on the SEC's page, but printed elsewhere in the filing: us-gaap_CommonStockSharesOutstanding ('', '2026-05-31', (('us-gaap:StatementClassOfStockAxis', 'us-gaap:CommonClassBMember'),))"
