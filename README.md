@@ -97,8 +97,10 @@ changed, and the outputs here are what that code produced.
   date them. Six repeat a count collected on a dated row. Two are collected nowhere else
   on that statement: 8,054 million at 2024-01-31 and 8,024 million at 2025-01-31.
 - **Documents:** all collected; no garbled pages.
-- **Tests:** 4 of 58 fail. Two report the 8 numbers. Two hold lists or counts that do not
-  include Walmart.
+- **Not fixed, on purpose:** the 8 numbers are shown as printed, with the value and date
+  left blank. Dating a row from its neighbours suits this layout but could mislabel
+  another company's, so that judgement is left to the reader. The tests accept these 8
+  and fail on any other.
 
 ## Where the pilot goes beyond its spec
 

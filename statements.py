@@ -384,6 +384,19 @@ class PageReader:
         best = [(c, u) for c, u in found if len(u) == fewest]
         return [c for c, _ in best], best[0][1]
 
+    def unconfirmed(self, tag, period, count):
+        """Why a number is shown as printed without a value or date."""
+        needs_day = all(not c[0] for c in self.filing.facts.get(tag, ()))
+        if count:
+            reason = (f"{count} tagged figures in the filing fit this row and column, "
+                      "so none was chosen")
+        elif not period[1] and not period[2] or needs_day and not period[2]:
+            reason = ("No date was found for this row and column, so it could not be "
+                      "confirmed")
+        else:
+            reason = "No tagged figure in the filing fits this row, column and date"
+        return f"Shown as printed. {reason}. Check the original."
+
     def verify(self, cell_row, tag, period, headings, roles):
         """Fill in a cell's value from its text, then test it against the filing."""
         problems = []
@@ -393,7 +406,7 @@ class PageReader:
         number, percent = parsed
         contexts, unexplained = self.matching_contexts(tag, period, headings)
         if len(contexts) != 1:
-            return [f"{len(contexts)} facts fit this tag, period and heading"]
+            return [self.unconfirmed(tag, period, len(contexts))]
         context = contexts[0]
         facts = self.filing.facts[tag][context]
         for heading in unexplained:

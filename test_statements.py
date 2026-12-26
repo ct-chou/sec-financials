@@ -16,6 +16,12 @@ FILINGS = {f["accession_number"]: s.Filing(f, CIKS[f["company"]]) for f in INFO}
 RESULTS = {a: s.process(f) for a, f in FILINGS.items()}
 NFLX = "0001065280-26-000034"
 JPM = "0001628280-26-008131"
+# Numbers known to be unconfirmed: share counts on rows the SEC's page does not date.
+UNDATED = {("0000104169-25-000191", "R5.htm", row, shown) for row, shown in (
+    (2, "8,054"), (22, "8,049"), (36, "8,035"), (48, "8,034"), (49, "8,024"),
+    (68, "7,986"), (81, "7,975"), (92, "7,972"))}
+NOTE = ("Shown as printed. No date was found for this row and column, so it could not "
+        "be confirmed. Check the original.")
 CELL = re.compile(r'(<td class="nump?">)([^<]*\d[^<]*)')
 
 
@@ -58,12 +64,32 @@ def flagged(checks, check):
 
 
 class Reproduction(unittest.TestCase):
-    def test_nothing_is_flagged(self):
+    def test_only_known_numbers_are_flagged(self):
+        found = set()
         for accession, (rows, checks) in RESULTS.items():
             self.assertGreater(len(values(rows)), 300, accession)
-            self.assertEqual([r for r in values(rows)
-                              if r["check_status"] != "passed"], [])
-            self.assertEqual([c for c in checks if c["status"] == "flagged"], [])
+            bad = [r for r in values(rows) if r["check_status"] != "passed"]
+            found |= {(accession, r["page"], r["row"], r["displayed"]) for r in bad}
+            for r in bad:  # shown as printed, with nothing filled in
+                self.assertEqual((r["value"], r["period_end"], r["note"]),
+                                 ("", "", NOTE))
+            expected = {"0000104169-25-000191": 3}  # one page, two printed figures
+            self.assertEqual(len([c for c in checks if c["status"] == "flagged"]),
+                             expected.get(accession, 0), accession)
+        self.assertEqual(found, UNDATED)
+
+    def test_reason_for_a_flag(self):
+        reader = s.PageReader(FILINGS[NFLX], FILINGS[NFLX].pages[0])
+        for tag, period, count, words in (
+                ("us-gaap_Assets", ("2025-01-01", "2025-12-31", None), 0, "No date"),
+                ("us-gaap_Assets", (None, "2030-12-31", "2030-12-31"), 0,
+                 "No tagged figure"),
+                ("us-gaap_NetIncomeLoss", (None, None, None), 0, "No date"),
+                ("us-gaap_NetIncomeLoss", ("2030-01-01", "2030-12-31", None), 0,
+                 "No tagged figure"),
+                ("us-gaap_Assets", (None, "2025-12-31", "2025-12-31"), 2,
+                 "2 tagged figures")):
+            self.assertIn(words, reader.unconfirmed(tag, period, count))
 
     def test_every_page_and_printed_statement_is_covered(self):
         for accession, (rows, checks) in RESULTS.items():
@@ -71,7 +97,8 @@ class Reproduction(unittest.TestCase):
                              {p["HtmlFileName"] for p in FILINGS[accession].pages})
             printed = [c for c in checks if c["check"] == "printed statement"
                        and c["status"] == "passed"]
-            self.assertEqual(len(printed), 5)
+            unconfirmed = accession in {u[0] for u in UNDATED}  # its equity statement
+            self.assertEqual(len(printed), 4 if unconfirmed else 5)
 
     def test_page_text_can_be_rebuilt_in_order(self):
         """Labels and numbers, in order, exactly as on the SEC's page."""
