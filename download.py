@@ -4,13 +4,17 @@ The only script that uses the network. Files already in the manifest are kept,
 never overwritten, so saved inputs stay fixed.
 """
 import csv
+import gzip
 import hashlib
 import io
 import os
+import re
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
+import xml.etree.ElementTree as ET
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -23,6 +27,7 @@ FIELDS = ["saved_file", "url", "retrieved_at", "sha256", "saved_sha256", "filter
 FACTS_URL = "https://data.sec.gov/api/xbrl/companyfacts/CIK{:010d}.json"
 NOTES_URL = ("https://www.sec.gov/files/dera/data/"
              "financial-statement-notes-data-sets/{}_notes.zip")
+ARCHIVE_URL = "https://www.sec.gov/Archives/edgar/data"
 
 
 def read_csv(path):
@@ -31,6 +36,20 @@ def read_csv(path):
 
 
 def fetch(url, out):
+    """fetch_once, retried when the server or connection fails (not when refused)."""
+    for wait in (2, 4, 8, None):
+        try:
+            return fetch_once(url, out)
+        except OSError as error:
+            refused = isinstance(error, urllib.error.HTTPError) and error.code < 500
+            if refused or wait is None:
+                raise
+            time.sleep(wait)
+            out.seek(0)
+            out.truncate()
+
+
+def fetch_once(url, out):
     """Stream url into the file object out; return (retrieval time, sha256)."""
     agent = os.environ.get("SEC_USER_AGENT")
     if not agent:
@@ -56,6 +75,56 @@ def save_file(url, name):
     (RAW / name).write_bytes(buffer.getvalue())
     return [dict(saved_file=name, url=url, retrieved_at=retrieved, sha256=sha,
                  saved_sha256=sha, filter="")]
+
+
+def filing_folder(filing):
+    """Where a filing's own files are kept, relative to raw/."""
+    company = re.sub(r"[^a-z0-9]+", "-", filing["company"].lower()).strip("-")
+    return f"{company}/{filing['accession_number']}"
+
+
+def statement_pages(summary):
+    """The reports that FilingSummary.xml (as bytes) lists as financial statements."""
+    return [{child.tag: child.text or "" for child in report}
+            for report in ET.fromstring(summary).iter("Report")
+            if report.findtext("MenuCategory") == "Statements"]
+
+
+def save_filing(filing, cik):
+    """Save one filing's rendered statement pages and the files that verify them.
+
+    Large files are stored gzipped; sha256 is always that of the SEC's original.
+    """
+    accession = filing["accession_number"]
+    base = f"{ARCHIVE_URL}/{cik}/{accession.replace('-', '')}/"
+    folder = filing_folder(filing)
+    (RAW / folder).mkdir(parents=True, exist_ok=True)
+    rows = []
+
+    def save(name, compress=False):
+        buffer = io.BytesIO()
+        retrieved, sha = fetch(base + name, buffer)
+        original = buffer.getvalue()
+        stored = gzip.compress(original, mtime=0) if compress else original
+        saved = f"{folder}/{name}" + (".gz" if compress else "")
+        (RAW / saved).write_bytes(stored)
+        rows.append(dict(saved_file=saved, url=base + name, retrieved_at=retrieved,
+                         sha256=sha, saved_sha256=hashlib.sha256(stored).hexdigest(),
+                         filter=""))
+        time.sleep(0.15)
+        return original
+
+    save(f"{accession}-index-headers.html")
+    summary = save("FilingSummary.xml")
+    main = next(f.text for f in ET.fromstring(summary).iter("File")
+                if f.get("doctype") == filing["form_type"])
+    stem = main.rsplit(".", 1)[0]
+    for name in (main, f"{stem}_htm.xml", f"{stem}_pre.xml", f"{stem}_lab.xml",
+                 f"{stem}_cal.xml"):
+        save(name, compress=True)
+    for page in statement_pages(summary):
+        save(page["HtmlFileName"])
+    return rows
 
 
 def filter_table(archive, table, out, keep):
@@ -122,6 +191,11 @@ def main():
     for url, name in small:
         rows += save_file(url, name)
         time.sleep(0.2)
+    cik_of = {c["company"]: c["cik"] for c in companies}
+    for filing in read_csv(ROOT / "filings.csv"):
+        if filing["statements"] and \
+                f"{filing_folder(filing)}/FilingSummary.xml" not in have:
+            rows += save_filing(filing, cik_of[filing["company"]])
     with ThreadPoolExecutor(2) as pool:
         for result in pool.map(lambda m: save_notes(m, ciks), large):
             rows += result

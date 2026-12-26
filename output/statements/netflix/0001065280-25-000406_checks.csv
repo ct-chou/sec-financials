@@ -1,0 +1,73 @@
+accession_number,check,statement,status,detail
+0001065280-25-000406,page,Consolidated Statements of Operations (unaudited),passed,"R2.htm: 60 numbers match the filed data, 0 flagged"
+0001065280-25-000406,page,Consolidated Statements of Comprehensive Income (unaudited),passed,"R3.htm: 36 numbers match the filed data, 0 flagged"
+0001065280-25-000406,page,Consolidated Statements of Comprehensive Income (unaudited) (Parenthetical),passed,"R4.htm: 16 numbers match the filed data, 0 flagged"
+0001065280-25-000406,page,Consolidated Statements of Cash Flows (unaudited),passed,"R5.htm: 124 numbers match the filed data, 0 flagged"
+0001065280-25-000406,page,Consolidated Balance Sheets,passed,"R6.htm: 48 numbers match the filed data, 0 flagged"
+0001065280-25-000406,page,Consolidated Balance Sheets (Parenthetical),passed,"R7.htm: 10 numbers match the filed data, 0 flagged"
+0001065280-25-000406,page,Consolidated Statements of Stockholders??? Equity (unaudited),passed,"R8.htm: 68 numbers match the filed data, 0 flagged"
+0001065280-25-000406,printed statement,Consolidated Statements of Operations (unaudited),passed,all 60 tagged numbers collected
+0001065280-25-000406,printed statement,Consolidated Statements of Comprehensive Income (unaudited),passed,all 52 tagged numbers collected
+0001065280-25-000406,printed statement,Consolidated Statements of Cash Flows (unaudited),passed,all 122 tagged numbers collected
+0001065280-25-000406,printed statement,Consolidated Balance Sheets,passed,all 58 tagged numbers collected
+0001065280-25-000406,printed statement,Consolidated Statements of Stockholders’ Equity (unaudited),passed,all 50 tagged numbers collected
+0001065280-25-000406,printed statement,Consolidated Statements of Stockholders’ Equity (unaudited),information,"on the SEC's page, but printed elsewhere in the filing: us-gaap_NetIncomeLoss ('2024-01-01', '2024-09-30', ())"
+0001065280-25-000406,printed statement,Consolidated Statements of Stockholders’ Equity (unaudited),information,"on the SEC's page, but printed elsewhere in the filing: us-gaap_NetIncomeLoss ('2024-07-01', '2024-09-30', ())"
+0001065280-25-000406,printed statement,Consolidated Statements of Stockholders’ Equity (unaudited),information,"on the SEC's page, but printed elsewhere in the filing: us-gaap_NetIncomeLoss ('2025-01-01', '2025-09-30', ())"
+0001065280-25-000406,printed statement,Consolidated Statements of Stockholders’ Equity (unaudited),information,"on the SEC's page, but printed elsewhere in the filing: us-gaap_NetIncomeLoss ('2025-07-01', '2025-09-30', ())"
+0001065280-25-000406,printed statement,Consolidated Statements of Stockholders’ Equity (unaudited),information,"on the SEC's page, but printed elsewhere in the filing: us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent ('2024-01-01', '2024-09-30', ())"
+0001065280-25-000406,printed statement,Consolidated Statements of Stockholders’ Equity (unaudited),information,"on the SEC's page, but printed elsewhere in the filing: us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent ('2024-07-01', '2024-09-30', ())"
+0001065280-25-000406,printed statement,Consolidated Statements of Stockholders’ Equity (unaudited),information,"on the SEC's page, but printed elsewhere in the filing: us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent ('2025-01-01', '2025-09-30', ())"
+0001065280-25-000406,printed statement,Consolidated Statements of Stockholders’ Equity (unaudited),information,"on the SEC's page, but printed elsewhere in the filing: us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent ('2025-07-01', '2025-09-30', ())"
+0001065280-25-000406,sum,Consolidated Statements of Operations (unaudited),passed,us-gaap_NetIncomeLoss 2024-01-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Operations (unaudited),passed,us-gaap_NetIncomeLoss 2024-07-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Operations (unaudited),passed,us-gaap_NetIncomeLoss 2025-01-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Operations (unaudited),passed,us-gaap_NetIncomeLoss 2025-07-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Operations (unaudited),passed,us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest 2024-01-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Operations (unaudited),passed,us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest 2024-07-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Operations (unaudited),passed,us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest 2025-01-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Operations (unaudited),passed,us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest 2025-07-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Operations (unaudited),passed,us-gaap_OperatingIncomeLoss 2024-01-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Operations (unaudited),passed,us-gaap_OperatingIncomeLoss 2024-07-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Operations (unaudited),passed,us-gaap_OperatingIncomeLoss 2025-01-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Operations (unaudited),passed,us-gaap_OperatingIncomeLoss 2025-07-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Comprehensive Income (unaudited),passed,us-gaap_OtherComprehensiveIncomeLossCashFlowHedgeGainLossAfterReclassificationAndTaxParent 2024-01-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Comprehensive Income (unaudited),passed,us-gaap_OtherComprehensiveIncomeLossCashFlowHedgeGainLossAfterReclassificationAndTaxParent 2024-07-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Comprehensive Income (unaudited),passed,us-gaap_OtherComprehensiveIncomeLossCashFlowHedgeGainLossAfterReclassificationAndTaxParent 2025-01-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Comprehensive Income (unaudited),passed,us-gaap_OtherComprehensiveIncomeLossCashFlowHedgeGainLossAfterReclassificationAndTaxParent 2025-07-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Comprehensive Income (unaudited),passed,us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent 2024-01-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Comprehensive Income (unaudited),passed,us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent 2024-07-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Comprehensive Income (unaudited),passed,us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent 2025-01-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Comprehensive Income (unaudited),passed,us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent 2025-07-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Comprehensive Income (unaudited),passed,us-gaap_ComprehensiveIncomeNetOfTax 2024-01-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Comprehensive Income (unaudited),passed,us-gaap_ComprehensiveIncomeNetOfTax 2024-07-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Comprehensive Income (unaudited),passed,us-gaap_ComprehensiveIncomeNetOfTax 2025-01-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Comprehensive Income (unaudited),passed,us-gaap_ComprehensiveIncomeNetOfTax 2025-07-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Cash Flows (unaudited),passed,us-gaap_NetCashProvidedByUsedInFinancingActivities 2024-01-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Cash Flows (unaudited),passed,us-gaap_NetCashProvidedByUsedInFinancingActivities 2024-07-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Cash Flows (unaudited),passed,us-gaap_NetCashProvidedByUsedInFinancingActivities 2025-01-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Cash Flows (unaudited),passed,us-gaap_NetCashProvidedByUsedInFinancingActivities 2025-07-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Cash Flows (unaudited),passed,us-gaap_CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect 2024-01-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Cash Flows (unaudited),passed,us-gaap_CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect 2024-07-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Cash Flows (unaudited),passed,us-gaap_CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect 2025-01-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Cash Flows (unaudited),passed,us-gaap_CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect 2025-07-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Cash Flows (unaudited),passed,us-gaap_NetCashProvidedByUsedInInvestingActivities 2024-01-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Cash Flows (unaudited),passed,us-gaap_NetCashProvidedByUsedInInvestingActivities 2024-07-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Cash Flows (unaudited),passed,us-gaap_NetCashProvidedByUsedInInvestingActivities 2025-01-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Cash Flows (unaudited),passed,us-gaap_NetCashProvidedByUsedInInvestingActivities 2025-07-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Cash Flows (unaudited),passed,us-gaap_NetCashProvidedByUsedInOperatingActivities 2024-01-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Cash Flows (unaudited),passed,us-gaap_NetCashProvidedByUsedInOperatingActivities 2024-07-01..2024-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Cash Flows (unaudited),passed,us-gaap_NetCashProvidedByUsedInOperatingActivities 2025-01-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Statements of Cash Flows (unaudited),passed,us-gaap_NetCashProvidedByUsedInOperatingActivities 2025-07-01..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Balance Sheets,passed,us-gaap_LiabilitiesCurrent ..2024-12-31: adds up
+0001065280-25-000406,sum,Consolidated Balance Sheets,passed,us-gaap_LiabilitiesCurrent ..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Balance Sheets,passed,us-gaap_AssetsCurrent ..2024-12-31: adds up
+0001065280-25-000406,sum,Consolidated Balance Sheets,passed,us-gaap_AssetsCurrent ..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Balance Sheets,passed,us-gaap_Liabilities ..2024-12-31: adds up
+0001065280-25-000406,sum,Consolidated Balance Sheets,passed,us-gaap_Liabilities ..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Balance Sheets,passed,us-gaap_LiabilitiesAndStockholdersEquity ..2024-12-31: adds up
+0001065280-25-000406,sum,Consolidated Balance Sheets,passed,us-gaap_LiabilitiesAndStockholdersEquity ..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Balance Sheets,passed,us-gaap_Assets ..2024-12-31: adds up
+0001065280-25-000406,sum,Consolidated Balance Sheets,passed,us-gaap_Assets ..2025-09-30: adds up
+0001065280-25-000406,sum,Consolidated Balance Sheets,passed,us-gaap_StockholdersEquity ..2024-12-31: adds up
+0001065280-25-000406,sum,Consolidated Balance Sheets,passed,us-gaap_StockholdersEquity ..2025-09-30: adds up

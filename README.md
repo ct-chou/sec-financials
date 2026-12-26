@@ -1,21 +1,49 @@
-# SEC financial data collector (pilot)
+# SEC financial data collector
 
-Collects reported figures for Netflix and JPMorgan Chase from saved SEC files. See
-[Financial-Data-Pilot.md](Financial-Data-Pilot.md) for the spec. Python 3 standard
-library only.
+Collects reported figures for Netflix and JPMorgan Chase from saved SEC files. Python 3
+standard library only. There are two layers:
+
+- **Complete statements** (`statements.py`): every statement in a filing, as reported.
+  Needs no mappings.
+- **Mapped figures** (`collector.py`): the optional analytical layer from the pilot,
+  driven by `mappings.csv`. See [Financial-Data-Pilot.md](Financial-Data-Pilot.md).
 
 ```bash
 export SEC_USER_AGENT="Your Name you@example.com"
 python3 download.py                      # network; keeps files already saved
+python3 statements.py                    # raw/ -> output/statements/
 python3 collector.py                     # raw/ -> output/observations.csv
-python3 compare.py                       # against answer_key.csv
-python3 -m unittest -v test_challenge
+python3 compare.py                       # observations.csv against answer_key.csv
+python3 -m unittest test_challenge test_statements
 ```
 
-To add a company, edit `companies.csv`, `filings.csv`, `mappings.csv` and
-`splits.csv`, not the code.
+To add a company, edit `companies.csv` and `filings.csv` (put `yes` under `statements`),
+not the code. The analytical layer also needs `mappings.csv` and `splits.csv`.
 
-## Where this goes beyond the spec
+## Complete statements
+
+The source is the set of statement pages the SEC renders for each filing (`R2.htm` and
+so on). `output/statements/<company>/<accession>.csv` has one row per filled cell:
+
+- `displayed` is the text on the page. `value` is that number in full, with the
+  printed sign. `filed_value` is the XBRL fact, whose sign can differ.
+- `row`, `column`, `level`, `section` and `column_heading` keep the layout. Headings
+  have `row_type` `heading` or `section` and no value.
+- `dimensions` is blank for whole-company figures. The same tag can appear twice on a
+  page, so do not look figures up by tag alone.
+- Opening balances carry their own date, not the column's.
+
+`<accession>_checks.csv` lists what was checked: each number against the filed XBRL
+fact for its tag, period and breakdown; the printed statement against the page, in both
+directions; and the company's own sums. `information` marks figures that the SEC's
+page shows but the printed statement does not. `not tested` lists sums with a part the
+company did not file.
+
+All three sources come from one company document, so agreement shows that the figures
+were copied correctly, not that the company tagged them correctly. Labels can carry
+additions by the SEC, such as "(in shares)"; quote from the original filing.
+
+## Where the pilot goes beyond its spec
 
 - `filings.csv` lists which filings to read. Two Netflix filings beyond the pilot four
   are there for the split and Q3 cash flow tests. A blank `notes_file` means
