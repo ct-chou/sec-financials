@@ -85,6 +85,21 @@ Nike was the first company the code had not been built on. Run with the code fro
 - **Annual report (labelled since):** the text of 188 of the PDF's 196 pages is garbled,
   and nothing reported it. It is now marked `garbled`; the text itself is not repaired.
 
+## Walmart test
+
+Run with the code frozen (commit 41addee); only `companies.csv` and `filings.csv`
+changed, and the outputs here are what that code produced.
+
+- **10-K:** all 394 numbers passed. **10-Q:** 546 passed and 8 were flagged, with their
+  values left blank.
+- **Cause:** all 8 are share counts in the shareholders' equity statement, on rows the
+  SEC's page labels "Beginning balance (in shares)" with no date, so the code could not
+  date them. Six repeat a count collected on a dated row. Two are collected nowhere else
+  on that statement: 8,054 million at 2024-01-31 and 8,024 million at 2025-01-31.
+- **Documents:** all collected; no garbled pages.
+- **Tests:** 4 of 58 fail. Two report the 8 numbers. Two hold lists or counts that do not
+  include Walmart.
+
 ## Where the pilot goes beyond its spec
 
 - `filings.csv` lists which filings to read. Two Netflix filings beyond the pilot four

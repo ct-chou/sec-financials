@@ -1,0 +1,77 @@
+accession_number,check,statement,status,detail
+0000104169-25-000191,page,Condensed Consolidated Statements of Income,passed,"R2.htm: 82 numbers match the filed data, 0 flagged"
+0000104169-25-000191,page,Condensed Consolidated Statements of Comprehensive Income,passed,"R3.htm: 44 numbers match the filed data, 0 flagged"
+0000104169-25-000191,page,Condensed Consolidated Balance Sheets,passed,"R4.htm: 99 numbers match the filed data, 0 flagged"
+0000104169-25-000191,page,Condensed Consolidated Statements of Shareholders' Equity,flagged,"R5.htm: 263 numbers match the filed data, 8 flagged"
+0000104169-25-000191,page,Condensed Consolidated Statements of Shareholders' Equity (Parenthetical),passed,"R6.htm: 4 numbers match the filed data, 0 flagged"
+0000104169-25-000191,page,Condensed Consolidated Statements of Cash Flows,passed,"R7.htm: 54 numbers match the filed data, 0 flagged"
+0000104169-25-000191,printed statement,Condensed Consolidated Statements of Income,passed,all 82 tagged numbers collected
+0000104169-25-000191,printed statement,Condensed Consolidated Statements of Comprehensive Income,passed,all 44 tagged numbers collected
+0000104169-25-000191,printed statement,Condensed Consolidated Balance Sheets,passed,all 99 tagged numbers collected
+0000104169-25-000191,printed statement,Condensed Consolidated Statements of Shareholders' Equity,flagged,"printed but not collected: us-gaap_CommonStockSharesOutstanding ('', '2024-01-31', (('us-gaap:StatementEquityComponentsAxis', 'us-gaap:CommonStockMember'),))"
+0000104169-25-000191,printed statement,Condensed Consolidated Statements of Shareholders' Equity,flagged,"printed but not collected: us-gaap_CommonStockSharesOutstanding ('', '2025-01-31', (('us-gaap:StatementEquityComponentsAxis', 'us-gaap:CommonStockMember'),))"
+0000104169-25-000191,printed statement,Condensed Consolidated Statements of Shareholders' Equity,information,"on the SEC's page, but printed elsewhere in the filing: us-gaap_OtherComprehensiveIncomeLossNetOfTax ('2024-02-01', '2024-10-31', ())"
+0000104169-25-000191,printed statement,Condensed Consolidated Statements of Shareholders' Equity,information,"on the SEC's page, but printed elsewhere in the filing: us-gaap_OtherComprehensiveIncomeLossNetOfTax ('2025-02-01', '2025-10-31', ())"
+0000104169-25-000191,printed statement,Condensed Consolidated Statements of Cash Flows,passed,all 54 tagged numbers collected
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_ProfitLoss 2024-02-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_ProfitLoss 2024-08-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_ProfitLoss 2025-02-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_ProfitLoss 2025-08-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_OperatingIncomeLoss 2024-02-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_OperatingIncomeLoss 2024-08-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_OperatingIncomeLoss 2025-02-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_OperatingIncomeLoss 2025-08-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_Revenues 2024-02-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_Revenues 2024-08-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_Revenues 2025-02-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_Revenues 2025-08-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest 2024-02-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest 2024-08-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest 2025-02-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest 2025-08-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_InterestIncomeExpenseNonoperatingNet 2024-02-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_InterestIncomeExpenseNonoperatingNet 2024-08-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_InterestIncomeExpenseNonoperatingNet 2025-02-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Income,passed,us-gaap_InterestIncomeExpenseNonoperatingNet 2025-08-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Comprehensive Income,passed,us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent 2024-02-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Comprehensive Income,passed,us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent 2024-08-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Comprehensive Income,passed,us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent 2025-02-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Comprehensive Income,passed,us-gaap_OtherComprehensiveIncomeLossNetOfTaxPortionAttributableToParent 2025-08-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Comprehensive Income,passed,us-gaap_ComprehensiveIncomeNetOfTax 2024-02-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Comprehensive Income,passed,us-gaap_ComprehensiveIncomeNetOfTax 2024-08-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Comprehensive Income,passed,us-gaap_ComprehensiveIncomeNetOfTax 2025-02-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Comprehensive Income,passed,us-gaap_ComprehensiveIncomeNetOfTax 2025-08-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Comprehensive Income,passed,us-gaap_NetIncomeLoss 2024-02-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Comprehensive Income,passed,us-gaap_NetIncomeLoss 2024-08-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Comprehensive Income,passed,us-gaap_NetIncomeLoss 2025-02-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Comprehensive Income,passed,us-gaap_NetIncomeLoss 2025-08-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Comprehensive Income,passed,us-gaap_OtherComprehensiveIncomeLossNetOfTax 2024-02-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Comprehensive Income,passed,us-gaap_OtherComprehensiveIncomeLossNetOfTax 2024-08-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Comprehensive Income,passed,us-gaap_OtherComprehensiveIncomeLossNetOfTax 2025-02-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Comprehensive Income,passed,us-gaap_OtherComprehensiveIncomeLossNetOfTax 2025-08-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_StockholdersEquity ..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_StockholdersEquity ..2025-01-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_StockholdersEquity ..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_AssetsCurrent ..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_AssetsCurrent ..2025-01-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_AssetsCurrent ..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_Assets ..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_Assets ..2025-01-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_Assets ..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_LiabilitiesCurrent ..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_LiabilitiesCurrent ..2025-01-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_LiabilitiesCurrent ..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_LiabilitiesAndStockholdersEquity ..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_LiabilitiesAndStockholdersEquity ..2025-01-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_LiabilitiesAndStockholdersEquity ..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest ..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest ..2025-01-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Balance Sheets,passed,us-gaap_StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest ..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Cash Flows,passed,us-gaap_NetCashProvidedByUsedInFinancingActivities 2024-02-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Cash Flows,passed,us-gaap_NetCashProvidedByUsedInFinancingActivities 2025-02-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Cash Flows,passed,us-gaap_NetCashProvidedByUsedInOperatingActivities 2024-02-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Cash Flows,passed,us-gaap_NetCashProvidedByUsedInOperatingActivities 2025-02-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Cash Flows,passed,us-gaap_NetCashProvidedByUsedInInvestingActivities 2024-02-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Cash Flows,passed,us-gaap_NetCashProvidedByUsedInInvestingActivities 2025-02-01..2025-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Cash Flows,passed,us-gaap_CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect 2024-02-01..2024-10-31: adds up
+0000104169-25-000191,sum,Condensed Consolidated Statements of Cash Flows,passed,us-gaap_CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalentsPeriodIncreaseDecreaseIncludingExchangeRateEffect 2025-02-01..2025-10-31: adds up
