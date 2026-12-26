@@ -59,6 +59,9 @@ form and date only.
     the original.
   - `text only`: a PDF over 5 MB. The link, checksum and text are kept, not the PDF.
   - `images only`: scanned pages. Its text copy is nearly empty; open the original.
+  - `garbled`: some pages came out as nonsense because the PDF does not record which
+    letters its shapes stand for. Those pages carry a warning in the text copy, and
+    searches name the document. Open the original.
   - `link only`: an image, not saved.
   - `missing`: expected but not found.
 - `output/text/` holds the text copies, one line per paragraph or table row, with page
@@ -79,9 +82,8 @@ Nike was the first company the code had not been built on. Run with the code fro
 - **Statements (fixed since):** 253 of 659 numbers were flagged and left blank because
   dates in May were not read. All 659 now pass. Nike is therefore no longer an unseen
   test; that needs another company.
-- **Annual report (open):** the PDF does not record which letters its shapes stand for,
-  so the text of 188 of its 196 pages is garbled and nothing reports it. Open the PDF at
-  its link in `output/documents.csv`.
+- **Annual report (labelled since):** the text of 188 of the PDF's 196 pages is garbled,
+  and nothing reported it. It is now marked `garbled`; the text itself is not repaired.
 
 ## Where the pilot goes beyond its spec
 

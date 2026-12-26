@@ -15,6 +15,7 @@ import gzip
 import hashlib
 import re
 import sys
+import unicodedata
 from collections import defaultdict
 from html.parser import HTMLParser
 from pathlib import Path
@@ -32,7 +33,7 @@ AVAILABLE_FIELDS = ["company", "form", "filing_date", "report_date", "items",
 BLOCKS = {"p", "div", "tr", "table", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5",
           "h6", "hr", "title", "body"}
 VOID = {"br", "hr", "img", "meta", "link", "input", "col"}
-MARKER = re.compile(r"^\[\[(page|section|image) (.*)\]\]$")
+MARKER = re.compile(r"^\[\[(page|section|image|warning) (.*)\]\]$")
 
 
 def clean(text):
@@ -177,6 +178,29 @@ def pdf_lines(text):
     return lines
 
 
+def is_garbled(text):
+    """True if over 2% of the characters never belong in English text. A PDF that does
+    not record which letters its shapes stand for comes out this way."""
+    characters = [c for c in text if not c.isspace()]
+    strange = sum(c in "\u00ff\ufffd" or unicodedata.category(c) in ("Cc", "Co", "Cn")
+                  for c in characters)
+    return strange > 0.02 * len(characters)
+
+
+def mark_garbled(lines):
+    """(lines with a warning under each garbled page's marker, number of them)"""
+    pages, count = [], 0
+    for line in lines:
+        if line.startswith("[[page "):
+            pages.append([])
+        pages[-1].append(line)
+    for page in pages:
+        if is_garbled("".join(l for l in page if not MARKER.match(l))):
+            page.insert(1, "[[warning garbled text; open the original]]")
+            count += 1
+    return [line for page in pages for line in page], count
+
+
 # ---------------------------------------------------------------- all documents
 
 def collected_filings():
@@ -233,6 +257,7 @@ def convert(filing, cik, manifest):
             continue
         text = saved_text(entry)
         lines = pdf_lines(text) if is_pdf else html_lines(text)
+        lines, garbled = mark_garbled(lines)
         original = entry if not is_pdf else manifest.get(f"{folder}/{name}")
         words = sum(len(l) for l in lines if not MARKER.match(l))
         row.update(status="saved" if original else "text only", characters=words,
@@ -246,6 +271,10 @@ def convert(filing, cik, manifest):
                        "cannot be searched, so open the original")
         elif not words:
             row.update(status="no text", note="nothing readable was extracted")
+        elif garbled:
+            row.update(status="garbled", note="; ".join(filter(None, [
+                f"{garbled} of {row['pages']} pages are garbled and cannot be searched "
+                "reliably, so open the original", row["note"]])))
         top = ["EXTRACTED TEXT FOR SEARCHING - NOT THE ORIGINAL DOCUMENT",
                f"{filing['company']} {filing['form_type']} filed {filed}, "
                f"document {kind}, accession number {filing['accession_number']}",
@@ -320,6 +349,13 @@ def find(phrase, company=""):
     return hits
 
 
+def unsearchable(company=""):
+    """Documents that a search can miss words in."""
+    return [r for r in read_csv(ROOT / "output" / "documents.csv")
+            if r["status"] in ("garbled", "images only", "no text")
+            and company.lower() in r["company"].lower()]
+
+
 def main():
     arguments = sys.argv[1:]
     if arguments[:1] == ["find"]:
@@ -331,12 +367,17 @@ def main():
         hits = find(" ".join(arguments[1:]), company)
         for h in hits:
             at = clean(h["text"])
+            if h["status"] == "garbled":
+                print("WARNING: garbled document; open the original")
             print(f"{h['company']} {h['form_type']} {h['document']} filed "
                   f"{h['filing_date']}, page {h['page']}"
                   + (f", {h['section']}" if h["section"] else ""))
             print(f"  {at[:300]}{'...' if len(at) > 300 else ''}")
             print(f"  {h['text_file']}:{h['line']}\n  {h['link']}\n")
         print(f"{len(hits)} found")
+        for r in unsearchable(company):
+            print(f"Not reliably searched: {r['company']} {r['form_type']} "
+                  f"{r['document']} filed {r['filing_date']} ({r['note']})\n  {r['url']}")
         return
     rows = build()
     counts = defaultdict(int)

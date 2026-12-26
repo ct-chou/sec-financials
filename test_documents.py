@@ -131,6 +131,21 @@ class TextCopies(unittest.TestCase):
         self.assertEqual([(r["company"], r["document"]) for r in scanned],
                          [("JPMorgan Chase", "EX-3.1")])
 
+    def test_garbled_pdf_is_labelled(self):
+        garbled = [r for r in ROWS if r["status"] == "garbled"]
+        self.assertEqual([(r["company"], r["document"]) for r in garbled],
+                         [("Nike", "ARS")])
+        text = (d.ROOT / garbled[0]["text_file"]).read_text(encoding="utf-8")
+        page = text.split("[[page 8]]\n")[1]
+        self.assertTrue(page.startswith("[[warning garbled text"))
+        self.assertEqual([r["url"] for r in d.unsearchable("nike")], [garbled[0]["url"]])
+        self.assertEqual(d.unsearchable("netflix"), [])
+
+    def test_garbled_text_is_told_from_foreign_names_and_symbols(self):
+        self.assertTrue(d.is_garbled("MESSAGE 01 22341\u00ffFROM 6780\u00ff8OUR"))
+        self.assertFalse(d.is_garbled("Société Générale, Zürich – €1,234 • “Señor” ™ ½"))
+        self.assertFalse(d.is_garbled(""))
+
     def test_table_rows_stay_on_one_line(self):
         lines = d.html_lines("<table><tr><td>Revenue</td><td>$</td><td>1,234</td>"
                              "<td>(56</td><td>)%</td></tr></table>")
