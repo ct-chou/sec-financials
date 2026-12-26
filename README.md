@@ -1,10 +1,12 @@
 # SEC financial data collector
 
 Collects reported figures for Netflix and JPMorgan Chase from saved SEC files. Python 3
-standard library only. There are two layers:
+standard library only. There are three parts:
 
 - **Complete statements** (`statements.py`): every statement in a filing, as reported.
   Needs no mappings.
+- **Original documents** (`documents.py`): filings, exhibits, earnings releases and
+  annual reports, with searchable text copies.
 - **Mapped figures** (`collector.py`): the optional analytical layer from the pilot,
   driven by `mappings.csv`. See [Financial-Data-Pilot.md](Financial-Data-Pilot.md).
 
@@ -12,9 +14,11 @@ standard library only. There are two layers:
 export SEC_USER_AGENT="Your Name you@example.com"
 python3 download.py                      # network; keeps files already saved
 python3 statements.py                    # raw/ -> output/statements/
+python3 documents.py                     # raw/ -> output/text/ and document lists
+python3 documents.py find "operating margin of" --company netflix
 python3 collector.py                     # raw/ -> output/observations.csv
 python3 compare.py                       # observations.csv against answer_key.csv
-python3 -m unittest test_challenge test_statements
+python3 -m unittest test_challenge test_statements test_documents
 ```
 
 To add a company, edit `companies.csv` and `filings.csv` (put `yes` under `statements`),
@@ -42,6 +46,30 @@ company did not file.
 All three sources come from one company document, so agreement shows that the figures
 were copied correctly, not that the company tagged them correctly. Labels can carry
 additions by the SEC, such as "(in shares)"; quote from the original filing.
+
+## Original documents
+
+For each 10-K and 10-Q with `yes` under `statements`, `download.py` also saves its
+exhibits, the earnings release (an 8-K with item 2.02 filed within 60 days of the period
+end) and, for a 10-K, the annual report to shareholders (form ARS). These are chosen by
+form and date only.
+
+- `output/documents.csv` lists every document with its link, checksum and status:
+  - `saved`: the original is under `raw/`. Large files are gzipped; the checksum is of
+    the original.
+  - `text only`: a PDF over 5 MB. The link, checksum and text are kept, not the PDF.
+  - `images only`: scanned pages. Its text copy is nearly empty; open the original.
+  - `link only`: an image, not saved.
+  - `missing`: expected but not found.
+- `output/text/` holds the text copies, one line per paragraph or table row, with page
+  and section markers. They are for searching. Read and quote the original.
+- `output/filings_available.csv` lists the company's other 10-K, 10-Q, 8-K, ARS and proxy
+  filings. To collect one, add it to `extra_documents.csv` and run `download.py`.
+- `python3 download.py --refresh-index` updates that list. Older lists are kept.
+
+PDF text needs `pdftotext` (poppler-utils) when downloading, and nothing after that.
+Investor presentations are included only if filed with the SEC. Earnings call
+transcripts are not collected.
 
 ## Where the pilot goes beyond its spec
 

@@ -1,0 +1,12 @@
+EXTRACTED TEXT FOR SEARCHING - NOT THE ORIGINAL DOCUMENT
+JPMorgan Chase 10-Q filed 2025-11-04, document EX-22, accession number 0001628280-25-048859
+Original: https://www.sec.gov/Archives/edgar/data/19617/000162828025048859/corpq32025exhibit22.htm
+SHA-256 of original: 982141da97751b7d2775e28312f03bc6acf390836dc32eda578363f581cd7112
+Pages are counted from the start of the file. Section markers end with the anchor to add to the link.
+------------------------------------------------------------------------
+[[page 1]]
+Exhibit 22
+JPMorgan Chase & Co.
+JPMorgan Chase & Co. guarantee of subsidiary issuances
+Securities | Guarantor
+JPMorgan Chase Financial Company LLC has issued, from time to time, its Global Medium-Term Notes, Series A, under the Indenture dated February 19, 2016 (“Series A Notes”), that are each fully and unconditionally guaranteed by JPMorgan Chase & Co. In addition, JPMorgan Chase Financial Company LLC may issue, from time to time, debt securities (including its Series A Notes) and warrants that are each fully and unconditionally guaranteed by JPMorgan Chase & Co. under the Registration Statement on Form S-3 (Registration Statement Nos. 333-270004 and 333-270004-01), which was declared effective on April 13, 2023. | JPMorgan Chase & Co.
