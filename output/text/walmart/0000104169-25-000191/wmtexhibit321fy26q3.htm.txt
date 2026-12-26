@@ -1,0 +1,18 @@
+EXTRACTED TEXT FOR SEARCHING - NOT THE ORIGINAL DOCUMENT
+Walmart 10-Q filed 2025-12-03, document EX-32.1, accession number 0000104169-25-000191
+Original: https://www.sec.gov/Archives/edgar/data/104169/000010416925000191/wmtexhibit321fy26q3.htm
+SHA-256 of original: 884d62f90e233dc9924c8350db56be98a69006055f3502b364fd07309200857e
+Pages are counted from the start of the file. Section markers end with the anchor to add to the link.
+------------------------------------------------------------------------
+[[page 1]]
+Exhibit 32.1
+CERTIFICATION PURSUANT TO
+18 U.S.C. SECTION 1350 (AS ADOPTED
+PURSUANT TO SECTION 906 OF THE
+SARBANES-OXLEY ACT OF 2002)
+In connection with the Quarterly Report of Walmart Inc. (the "Company") on Form 10-Q for the period ending October 31, 2025 as filed with the Securities and Exchange Commission on the date hereof (the "Report"), I, C. Douglas McMillon, President and Chief Executive Officer of the Company, certify to my knowledge and in my capacity as an officer of the Company, pursuant to 18 U.S.C. 1350, as adopted pursuant to Section 906 of the Sarbanes-Oxley Act of 2002, that:
+1. The Report fully complies with the requirements of Section 13(a) or 15(d) of the Securities Exchange Act of 1934, as amended; and
+2. The information contained in the Report fairly presents, in all material respects, the financial condition and results of operations of the Company as of the dates and for the periods expressed in the Report.
+IN WITNESS WHEREOF, the undersigned has executed this Certificate, effective as of December 3, 2025.
+/s/ C. Douglas McMillon
+C. Douglas McMillon President and Chief Executive Officer
