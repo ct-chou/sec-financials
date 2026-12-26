@@ -1,7 +1,9 @@
 # SEC financial data collector
 
-Collects reported figures for Netflix and JPMorgan Chase from saved SEC files. Python 3
-standard library only. There are three parts:
+Collects what companies filed with the SEC, as they filed it: financial statements,
+original documents and searchable text. It covers the companies in `companies.csv`,
+currently Netflix, JPMorgan Chase, Nike and Walmart. Python 3 standard library only.
+There are three parts:
 
 - **Complete statements** (`statements.py`): every statement in a filing, as reported.
   Needs no mappings.
@@ -125,3 +127,12 @@ A person approves every change to `mappings.csv`. Add a row here each time.
 | Date | Approved by | Rows | SHA-256 of `mappings.csv` |
 |---|---|---|---|
 | 2026-12-26 | Chris | All 23 (Netflix 11, JPMorgan Chase 12) | `745303c41dc776539ea95b1104c3f47e088ca3b8209d1567bd4849cab5048dee` |
+
+## Licence and disclaimer
+
+The [MIT licence](LICENSE) covers this project's own code and documentation. It does not
+cover the company filings and the text and data taken from them under `raw/` and
+`output/`, which belong to their owners.
+
+This project is not investment advice and may contain errors; check the original filings.
+It is not affiliated with or endorsed by the SEC or any company it covers.

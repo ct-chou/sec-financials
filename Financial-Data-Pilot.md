@@ -110,7 +110,7 @@ Netflix and JPMorgan Chase, one annual and one Q3 filing each.
 
 ## Running it on Claude Code in the cloud
 
-- Use a **private GitHub repository**. Cloud machines are temporary, so commit and push code, saved inputs and outputs before leaving a session.
+- Keep credentials and contact details out of the repository. Cloud machines are temporary, so commit and push code, saved inputs and outputs before leaving a session.
 - In the cloud environment, set **Network access** to **Limited** and add `data.sec.gov` and `www.sec.gov` under **Allowed domains**. GitHub needs no entry; it uses a separate proxy.
 - Set an environment variable, such as `SEC_USER_AGENT`, holding a name and contact email. The SEC asks automated tools to identify themselves. Stay under 10 requests a second.
 - Monthly Notes files can exceed 300 MB. Do not commit them. Commit only the rows for covered companies; those rows become the saved input.
