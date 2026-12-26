@@ -30,3 +30,11 @@ To add a company, edit `companies.csv`, `filings.csv`, `mappings.csv` and
 - Purchases of property and equipment stay positive, as the SEC stores them.
   `compare.py` reverses the sign.
 - A check that cannot run (for example, no earlier period) is recorded in `note`.
+
+## Mapping approvals
+
+A person approves every change to `mappings.csv`. Add a row here each time.
+
+| Date | Approved by | Rows | SHA-256 of `mappings.csv` |
+|---|---|---|---|
+| 2026-12-26 | Chris | All 23 (Netflix 11, JPMorgan Chase 12) | `745303c41dc776539ea95b1104c3f47e088ca3b8209d1567bd4849cab5048dee` |
