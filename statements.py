@@ -43,9 +43,10 @@ SCALES = {"Units": 1, "Thousands": 10**3, "Millions": 10**6, "Billions": 10**9,
           "Trillions": 10**12}
 CURRENCIES = {"$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY"}
 MONTHS = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec"
-DATE = re.compile(rf"\b({MONTHS})\. (\d{{2}}), (\d{{4}})")
+# The SEC's pages write "Feb. 28, 2026" but "May 31, 2026".
+DATE = re.compile(rf"\b({MONTHS})\.? (\d{{2}}), (\d{{4}})")
 # Text the SEC's renderer appends to a company's own label.
-ADDED = re.compile(rf" at (?:{MONTHS})\. \d{{2}}, \d{{4}}$| \((?:in|shares|usd)[^()]*\)$",
+ADDED = re.compile(rf" at (?:{MONTHS})\.? \d{{2}}, \d{{4}}$| \((?:in|shares|usd)[^()]*\)$",
                    re.IGNORECASE)
 
 

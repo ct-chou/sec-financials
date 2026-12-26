@@ -68,7 +68,7 @@ class Originals(unittest.TestCase):
     def test_every_filing_and_exhibit_is_accounted_for(self):
         filings, absent = d.collected_filings()
         self.assertEqual(absent, [])
-        self.assertEqual(len(filings), 10)
+        self.assertEqual(len(filings), 16)
         for f in filings:
             header = (d.ROOT / "raw" / d.filing_folder(f) /
                       f"{f['accession_number']}-index-headers.html").read_text()
@@ -84,7 +84,9 @@ class Originals(unittest.TestCase):
                  if r["role"] == "earnings release" and r["document"] == "EX-99.1"}
         self.assertEqual(found, {
             ("Netflix", "2025-10-21"), ("Netflix", "2026-01-20"),
-            ("JPMorgan Chase", "2025-10-14"), ("JPMorgan Chase", "2026-01-13")})
+            ("JPMorgan Chase", "2025-10-14"), ("JPMorgan Chase", "2026-01-13"),
+            # The June 23 filing gave preliminary results.
+            ("Nike", "2026-03-31"), ("Nike", "2026-06-23"), ("Nike", "2026-06-30")})
 
     def test_nothing_related_is_reported_as_none(self):
         filing = dict(company="X", form_type="10-K", period_end="2025-12-31")

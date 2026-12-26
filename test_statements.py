@@ -243,7 +243,16 @@ class Corruption(unittest.TestCase):
     def test_untested_sums_are_listed(self):
         untested = Counter(a for a, (_, checks) in RESULTS.items() for c in checks
                            if c["status"] == "not tested")
-        self.assertEqual(set(untested), {JPM, "0001628280-25-048859"})
+        self.assertEqual(set(untested), {JPM, "0001628280-25-048859",
+                                         "0000320187-26-000037",
+                                         "0000320187-26-000088"})
+
+    def test_dates_in_every_month_are_read(self):
+        for number, month in enumerate(s.MONTHS.split("|"), 1):
+            shown = f"{month}{'' if month == 'May' else '.'} 28, 2026"
+            self.assertEqual(s.dates_in(shown), [f"2026-{number:02d}-28"])
+            self.assertEqual(s.ADDED.sub("", f"Ending balance at {shown}"),
+                             "Ending balance")
 
 
 if __name__ == "__main__":
