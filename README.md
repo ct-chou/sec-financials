@@ -67,6 +67,9 @@ not downloaded. Call transcripts are not collected.
 A filing is never downloaded twice. If a download is interrupted, or a file is deleted,
 run the same command again and only the missing filings are fetched.
 
+Ten years of Nike is 101 filings: about 7 minutes and 290 MB. One year of JPMorgan Chase
+is 10 filings: under a minute and 118 MB. An update with nothing new takes a second.
+
 ## The data folder
 
 | File | Contents |
@@ -96,7 +99,8 @@ is a row:
 
 `<accession>_checks.csv` lists what was checked: each number against the company's tagged
 data, the page against the printed document, and the company's own sums. `information`
-marks figures the SEC's page shows but the printed statement does not. `not tested` marks
+marks figures the SEC's page shows but the printed statement does not. `printed but not
+collected` means the reverse, so read the original for those rows. `not tested` marks
 sums with a missing part, and documents from before about 2019, whose text is not tagged.
 
 Agreement shows that figures were copied correctly, not that the company tagged them
