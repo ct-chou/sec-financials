@@ -1,11 +1,11 @@
 # SEC filings downloader
 
-Downloads what a company filed with the SEC, when you ask, and presents it as it was
-filed. You choose the company, how far back to go and where the files are kept.
+Shows what companies have filed with the SEC, downloads what you choose from that list,
+and presents it as it was filed. You also choose where the files are kept.
 
 | Script | What it does |
 |---|---|
-| `download.py` | Downloads filings and records what you have. The only one that goes online. |
+| `download.py` | Lists what is available and downloads what you choose. The only one that goes online. |
 | `statements.py` | Collects every financial statement in each 10-K and 10-Q. |
 | `documents.py` | Makes searchable text copies of the documents, and searches them. |
 
@@ -23,23 +23,35 @@ The SEC asks for a name and contact email with each request:
 export SEC_USER_AGENT="Your Name you@example.com"
 ```
 
-Start covering a company, going back ten years unless you say otherwise:
+**1. See what is available** for one or more companies. This downloads no filings:
 
 ```bash
-python3 download.py add NKE --years 10
+python3 download.py list NKE JPM --years 10
 ```
 
-Later, fetch only what is new, for one company or for all of them:
+It shows each type of filing, how many there are, how many are new since you last looked
+and how many you already have. To see each filing of a type, with its number and link:
 
 ```bash
-python3 download.py update NKE
+python3 download.py list NKE --types 8-K
 ```
 
-Fetch a filing outside the standard package, using its number from `filings.csv`:
+**2. Download what you want** from the list, by type:
 
 ```bash
-python3 download.py get NKE 0000320187-26-000112
+python3 download.py get NKE JPM --types 10-K 10-Q --years 5
 ```
+
+Two names stand for groups: `earnings` is the 8-Ks that announce results, and `standard`
+is 10-K, 10-Q, earnings, annual reports (ARS) and proxy statements (DEF 14A). Put quotes
+round a type with a space in it, such as `"DEF 14A"`. Or ask for single filings by number:
+
+```bash
+python3 download.py get NKE --numbers 0000320187-26-000212
+```
+
+**Later, for updates,** run the same two commands. `list` with no company checks every
+company you have listed, and `get` skips whatever you already have.
 
 Then collect the statements, make the text copies and search:
 
@@ -56,26 +68,21 @@ already have.
 
 ## What is downloaded
 
-- 10-Ks and 10-Qs with their exhibits, statement pages and XBRL data
-- Earnings releases (8-Ks with item 2.02) with their exhibits
-- Annual reports to shareholders and proxy statements
-- Amendments to any of these
-
-Every other filing in the period you chose, of any type, is listed in `filings.csv` with
-a link, and downloaded only with `get`. Images are linked,
-not downloaded. Call transcripts are not collected.
+Only what you ask for. For each filing that is the document and its exhibits, and for a
+10-K or 10-Q also its statement pages and XBRL data. Asking for a type includes its
+amendments. Images are linked, not downloaded. Call transcripts are not collected.
 
 A filing is never downloaded twice. If a download is interrupted, or a file is deleted,
 run the same command again and only the missing filings are fetched.
 
-Ten years of Nike is 101 filings: about 7 minutes and 290 MB. One year of JPMorgan Chase
-is 10 filings: under a minute and 118 MB. An update with nothing new takes a second.
+Ten years of the `standard` group for Nike is 101 filings: about 7 minutes and 290 MB. One year of JPMorgan Chase
+is 10 filings: under a minute and 118 MB. Listing takes a few seconds.
 
 ## The data folder
 
 | File | Contents |
 |---|---|
-| `companies.csv` | The companies covered, how far back, and when last checked |
+| `companies.csv` | The companies listed, how far back, and when last checked |
 | `filings.csv` | Every filing in the period, with a link, and `yes` if downloaded |
 | `raw/<ticker>/<accession>/` | Original files, never edited. XBRL data is gzipped. |
 | `raw/manifest.csv` | The link, time and SHA-256 checksum of every original |

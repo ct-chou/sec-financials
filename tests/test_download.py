@@ -77,50 +77,76 @@ class Commands(unittest.TestCase):
         return {f["accession_number"] for f in d.read_csv(self.data / "filings.csv")
                 if f["downloaded"]}
 
-    def test_add_downloads_the_package_and_lists_the_rest(self):
-        printed, stopped = self.run_command("add", "nflx")
+    def list_from(self, day, *arguments):
+        with mock.patch.object(d, "years_ago", return_value=day):
+            return self.run_command("list", "NFLX", *arguments)
+
+    def test_list_shows_everything_and_downloads_nothing(self):
+        printed, stopped = self.run_command("list", "nflx")
         self.assertIsNone(stopped, printed)
+        self.assertFalse((self.data / "raw").exists())
+        listed = d.read_csv(self.data / "filings.csv")
+        self.assertEqual({f["accession_number"] for f in listed},
+                         {f["accession_number"] for f in FILINGS + [OTHER, INSIDER]})
+        counts = {line.split()[0]: line.split()[1:4] for line in printed.split("\n")
+                  if line.startswith("  ") and "TYPE" not in line}
+        self.assertEqual(counts["8-K"], ["3", "3", "0"])
+        self.assertEqual(counts["earnings"], ["2", "2", "0"])
+        self.assertEqual(counts["4"], ["1", "1", "0"])
+        self.assertEqual(counts["standard"], [str(len(FILINGS))] * 2 + ["0"])
+
+    def test_list_of_a_type_shows_each_filing(self):
+        printed, _ = self.run_command("list", "NFLX", "--types", "4")
+        self.assertIn(INSIDER["accession_number"], printed)
+        self.assertNotIn(OTHER["accession_number"], printed)
+
+    def test_get_downloads_only_what_was_asked_for(self):
+        self.run_command("list", "NFLX")
+        self.run_command("get", "NFLX", "--types", "10-k")
+        self.assertEqual(self.held(), {f["accession_number"] for f in FILINGS
+                                       if f["form"] == "10-K"})
+        printed, stopped = self.run_command("get", "NFLX", "--types", "standard")
+        self.assertIsNone(stopped, printed)
+        self.assertIn("1 already downloaded", printed)
         self.assertEqual(self.held(), {f["accession_number"] for f in FILINGS})
-        self.assertNotIn(OTHER["accession_number"], self.held())
-        self.assertIn("2 other filings are listed", printed)
-        listed = {f["accession_number"] for f in d.read_csv(self.data / "filings.csv")}
-        self.assertLessEqual({f["accession_number"] for f in (OTHER, INSIDER)}, listed)
         new = d.Archive(self.data)
         for name, entry in SAVED.entries.items():
             if name.startswith("NFLX/"):
                 self.assertEqual(new.find(name.removesuffix(".gz"))["sha256"],
                                  entry["sha256"])
 
-    def test_update_downloads_only_what_is_new(self):
+    def test_later_list_shows_what_is_new_and_get_fetches_only_that(self):
         newest, self.sec.filings = FILINGS[0], FILINGS[1:]
-        self.run_command("add", "NFLX")
-        self.sec.asked = []
-        self.run_command("update")
-        self.assertEqual(len(self.sec.asked), 1)  # the SEC's list and nothing else
+        self.run_command("list", "NFLX")
+        self.run_command("get", "NFLX", "--types", "standard")
         self.sec.filings = FILINGS
-        self.data.joinpath("companies.csv").write_text(
-            self.data.joinpath("companies.csv").read_text().rsplit(",", 1)[0] +
-            f",{newest['filing_date']}\n")
+        companies = self.data / "companies.csv"
+        companies.write_text(companies.read_text().rsplit(",", 1)[0]
+                             + f",{newest['filing_date']}\n")
+        printed, _ = self.run_command("list")
+        self.assertRegex(printed, rf"standard +{len(FILINGS)} +1 +{len(FILINGS) - 1} ")
         self.sec.asked = []
-        self.run_command("update", "NFLX")
+        self.run_command("get", "NFLX", "--types", "standard")
         self.assertIn(newest["accession_number"], self.held())
         folder = newest["accession_number"].replace("-", "")
-        self.assertTrue(all(folder in url for url in self.sec.asked[1:]))
+        self.assertTrue(self.sec.asked)
+        self.assertTrue(all(folder in url for url in self.sec.asked))
 
     def test_years_limits_how_far_back(self):
+        self.list_from("2026-01-01")
+        self.assertTrue(all(f["filing_date"] >= "2026-01-01" for f in
+                            d.read_csv(self.data / "filings.csv")))
+        self.run_command("list", "NFLX", "--years", "9")  # further back adds older ones
+        self.assertEqual(len(d.read_csv(self.data / "filings.csv")), len(FILINGS) + 2)
         with mock.patch.object(d, "years_ago", return_value="2026-01-01"):
-            self.run_command("add", "NFLX", "--years", "1")
+            self.run_command("get", "NFLX", "--types", "standard", "--years", "1")
         self.assertEqual(self.held(), {f["accession_number"] for f in FILINGS
                                        if f["filing_date"] >= "2026-01-01"})
-        self.run_command("add", "NFLX")  # further back adds the older ones
-        self.assertEqual(len(self.held()), len(FILINGS))
 
-    def test_get_fetches_one_filing(self):
-        with mock.patch.object(d, "years_ago", return_value="2026-12-01"):
-            self.run_command("add", "NFLX")
-        self.assertEqual(self.held(), set())
+    def test_get_by_number_even_if_older_than_the_list(self):
+        self.list_from("2026-12-01")
         wanted = next(f for f in FILINGS if f["form"] == "8-K")
-        self.run_command("get", "NFLX", wanted["accession_number"])
+        self.run_command("get", "NFLX", "--numbers", wanted["accession_number"])
         self.assertEqual(self.held(), {wanted["accession_number"]})
         row = next(f for f in d.read_csv(self.data / "filings.csv") if f["downloaded"])
         self.assertEqual((row["form"], row["filing_date"], row["period_end"]),
@@ -131,24 +157,33 @@ class Commands(unittest.TestCase):
         names = [e["url"] for n, e in SAVED.entries.items()
                  if first["accession_number"] in n]
         self.sec.broken = {names[-1]}
-        printed, stopped = self.run_command("add", "NFLX")
+        self.run_command("list", "NFLX")
+        printed, stopped = self.run_command("get", "NFLX", "--types", "standard")
         self.assertIn("FAILED", printed)
         self.assertIn("1 filings were not downloaded", stopped)
         self.assertEqual(len(self.held()), len(FILINGS) - 1)
         self.sec.broken = set()
-        self.assertIsNone(self.run_command("update")[1])
+        self.assertIsNone(self.run_command("get", "NFLX", "--types", "standard")[1])
         self.assertEqual(len(self.held()), len(FILINGS))
 
     def test_deleted_file_is_fetched_again(self):
-        self.run_command("add", "NFLX")
+        self.run_command("list", "NFLX")
+        self.run_command("get", "NFLX", "--types", "earnings")
         lost = next(self.data.glob("raw/NFLX/*/ex991*"))
         lost.unlink()
-        self.run_command("update")
+        self.run_command("get", "NFLX", "--types", "earnings")
         self.assertTrue(lost.exists())
 
-    def test_company_that_is_unknown_or_not_covered(self):
-        self.assertIn("lists no company", self.run_command("add", "ZZZZ")[1])
-        self.assertIn("not covered", self.run_command("update", "ZZZZ")[1])
+    def test_requests_that_cannot_be_met(self):
+        self.assertIn("lists no company", self.run_command("list", "ZZZZ")[1])
+        self.assertIn("Name one", self.run_command("list")[1])
+        self.assertIn("use list first",
+                      self.run_command("get", "ZZZZ", "--types", "10-K")[1])
+        self.run_command("list", "NFLX")
+        self.assertIn("Say what", self.run_command("get", "NFLX")[1])
+        printed, stopped = self.run_command("get", "NFLX", "--types", "S-1")
+        self.assertIn("no filings of type S-1", printed)
+        self.assertIn("Nothing to download", stopped)
 
     def test_data_folder_is_the_users_choice(self):
         for setting, expected in (("/elsewhere", "/elsewhere"), ("", str(d.ROOT / "data"))):

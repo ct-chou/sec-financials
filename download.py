@@ -1,13 +1,15 @@
-"""Download a company's SEC filings, when and as asked.
+"""See what a company has filed with the SEC, then download what you choose.
 
-    python3 download.py add NKE --years 10       start covering a company
-    python3 download.py update [NKE ...]         fetch only what is new
-    python3 download.py get NKE ACCESSION ...    fetch particular filings
+    python3 download.py list ABC XYZ --years 10          what is available
+    python3 download.py list ABC --types 8-K             each filing of a type
+    python3 download.py get ABC XYZ --types 10-K 10-Q    download types from the list
+    python3 download.py get ABC --numbers ACCESSION      download particular filings
 
+list downloads no filings, and get never downloads one twice.
 Add --data FOLDER to choose where files are kept, or set SEC_DATA_DIR. The default is
 a folder named data here. The only script that uses the network. In that folder:
 
-    companies.csv      the companies covered
+    companies.csv      the companies listed so far
     filings.csv        every filing they made, downloaded or not
     raw/               original files, as filed
     raw/manifest.csv   each file's link, time and checksum
@@ -26,7 +28,6 @@ import time
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
-from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -41,6 +42,23 @@ MANIFEST_FIELDS = ["saved_file", "url", "retrieved_at", "sha256", "saved_sha256"
 PERIODIC = ("10-K", "10-KT", "10-Q", "10-QT")
 PACKAGE = {**dict.fromkeys(PERIODIC, "periodic report"),
            "ARS": "annual report", "DEF 14A": "proxy statement"}
+DESCRIPTIONS = {  # shown by list; a form not named here is shown without one
+    "10-K": "annual report, with financial statements",
+    "10-Q": "quarterly report, with financial statements",
+    "8-K": "announcement of an event", "ARS": "annual report to shareholders",
+    "DEF 14A": "proxy statement", "DEFA14A": "additional proxy material",
+    "11-K": "employee stock plan report", "SD": "conflict minerals report",
+    "3": "insider's first holdings report", "4": "insider trade",
+    "5": "insider's yearly report", "144": "notice of planned insider sale",
+    "SC 13G": "large shareholding report", "SCHEDULE 13G": "large shareholder",
+    "SC 13D": "large or activist shareholding report",
+    "SCHEDULE 13D": "large or activist shareholding report",
+    "13F-HR": "the company's own share holdings", "S-3": "registration of securities",
+    "S-8": "registration of employee shares", "424B2": "prospectus for securities sold",
+    "424B3": "prospectus for securities sold", "424B5": "prospectus for securities sold",
+    "FWP": "marketing of securities sold", "CORRESP": "letter to the SEC",
+    "UPLOAD": "letter from the SEC"}
+EARNINGS, STANDARD = "earnings", "standard"  # types that are not SEC forms
 MIN_GAP = 0.2  # seconds between requests; the SEC allows 10 a second
 _last_request = 0.0
 
@@ -170,6 +188,15 @@ def role(filing):
     if form == "8-K" and "2.02" in filing["items"].split(","):
         return "earnings release"
     return PACKAGE.get(form, "")
+
+
+def is_type(filing, name):
+    """Whether a filing is of a type that list shows, amendments included."""
+    if name.lower() == STANDARD:
+        return bool(role(filing))
+    if name.lower() == EARNINGS:
+        return role(filing) == "earnings release"
+    return base_form(filing["form"]) == base_form(name.upper())
 
 
 def header_name(filing):
@@ -318,14 +345,17 @@ class Coverage:
             key=lambda f: (f["ticker"], f["filing_date"], f["accession_number"])))
 
     def refresh(self, ticker, since):
-        """Add the SEC's list of filings from since onwards."""
+        """Add the SEC's list of filings from since onwards; return the numbers of
+        those that were not listed before."""
         company = self.companies[ticker]
         today = datetime.now(timezone.utc).date().isoformat()
         company["name"], entries = list_filings(ticker, company["cik"], since)
+        new = {e["accession_number"] for e in entries} - set(self.filings)
         for entry in entries:
             self.filings[entry["accession_number"]] = entry
         company["checked"] = today
         self.save()
+        return new
 
     def download(self, filings):
         """Download those not already held; return the ones that failed."""
@@ -347,11 +377,11 @@ class Coverage:
                     break
         return failed
 
-    def package(self, ticker):
-        """The standard package, oldest first."""
-        since = self.companies[ticker]["since"]
+    def select(self, ticker, types=(), since=""):
+        """A company's listed filings of these types (default: all), oldest first."""
         return sorted((f for f in self.filings.values() if f["ticker"] == ticker
-                       and f["filing_date"] >= since and role(f)),
+                       and f["filing_date"] >= since
+                       and (not types or any(is_type(f, t) for t in types))),
                       key=lambda f: (f["filing_date"], f["accession_number"]))
 
 
@@ -361,72 +391,121 @@ def years_ago(years):
     return today.replace(year=today.year - years, day=day).isoformat()
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Download a company's SEC filings.")
-    commands = parser.add_subparsers(dest="command", required=True)
-    add = commands.add_parser("add", help="start covering a company")
-    add.add_argument("ticker", help="ticker or CIK number")
-    add.add_argument("--years", type=int, default=10, help="how far back (default 10)")
-    update = commands.add_parser("update", help="fetch only what is new")
-    update.add_argument("tickers", nargs="*", metavar="ticker", help="default: all")
-    get = commands.add_parser("get", help="fetch particular filings")
-    get.add_argument("ticker")
-    get.add_argument("accessions", nargs="+", metavar="accession")
-    for command in (add, update, get):
-        add_data_option(command)
-    options = parser.parse_args()
+def show_types(filings, new):
+    """Print how many filings of each type there are."""
+    groups = {}
+    for f in filings:
+        groups.setdefault(base_form(f["form"]), []).append(f)
+    rows = []
+    for form, found in sorted(groups.items(), key=lambda g: (
+            not any(map(role, g[1])), -len(g[1]))):
+        rows.append((form, DESCRIPTIONS.get(form, ""), found))
+        if form == "8-K":
+            rows.append((EARNINGS, "those 8-Ks that announce results",
+                         [f for f in found if role(f)]))
+    rows.append((STANDARD, "10-K, 10-Q, earnings, ARS and DEF 14A",
+                 [f for f in filings if role(f)]))
+    print(f"  {'TYPE':14}{'FILINGS':>8}{'NEW':>7}{'HELD':>7}  {'LATEST':12}WHAT IT IS")
+    for name, description, found in rows:
+        if found:
+            print(f"  {name:14}{len(found):8}"
+                  f"{sum(f['accession_number'] in new for f in found):7}"
+                  f"{sum(bool(f['downloaded']) for f in found):7}  "
+                  f"{found[-1]['filing_date']:12}{description}".rstrip())
 
-    coverage = Coverage(options.data)
+
+def list_command(coverage, options):
     companies = coverage.companies
-
-    def covered(name):
-        if name.upper() not in companies:
-            sys.exit(f"{name} is not covered yet; use add first.")
-        return name.upper()
-
-    if options.command == "add":
-        ticker, cik = find_company(options.ticker)
-        since = years_ago(options.years)
+    found = [(n.upper(), companies[n.upper()]["cik"]) if n.upper() in companies
+             else find_company(n) for n in options.tickers] or \
+        [(t, companies[t]["cik"]) for t in sorted(companies)]
+    if not found:
+        sys.exit("Name one or more companies.")
+    for ticker, cik in found:
         for c in companies.values():
             if c["cik"] == str(cik):
                 ticker = c["ticker"]  # the same company, perhaps by another ticker
-        company = companies.setdefault(ticker, dict(
-            ticker=ticker, cik=str(cik), name="", since=since, checked=""))
-        company["since"] = min(company["since"], since)
-        coverage.refresh(ticker, company["since"])
-        tickers = [ticker]
-    elif options.command == "update":
-        tickers = [covered(t) for t in options.tickers] or sorted(companies)
-        for ticker in tickers:
-            coverage.refresh(ticker, companies[ticker]["checked"])
-    if options.command == "get":
-        ticker = covered(options.ticker)
-        wanted = [coverage.filings.get(a) or dict(
-            ticker=ticker, cik=companies[ticker]["cik"], accession_number=a)
-            for a in options.accessions]
-        for f in wanted:
-            f.setdefault("filing_date", "")
-        failed = coverage.download(wanted)
-        for f in wanted:
-            if f not in failed:
-                f.setdefault("url", filing_url(f))
-                coverage.filings[f["accession_number"]] = f
-    else:
-        failed = []
-        for ticker in tickers:
-            print(f"{ticker}: {companies[ticker]['name']}")
-            failed += coverage.download(coverage.package(ticker))
+        since = years_ago(options.years or 10)
+        company = companies.get(ticker)
+        if company and (options.years is None or company["since"] <= since):
+            new = coverage.refresh(ticker, company["checked"])
+        else:
+            company = companies.setdefault(ticker, dict(ticker=ticker, cik=str(cik)))
+            company["since"] = since
+            new = coverage.refresh(ticker, since)
+        start = since if options.years else company["since"]
+        filings = coverage.select(ticker, options.types, start)
+        print(f"\n{ticker}: {company['name']}, {len(filings)} filings since {start}")
+        if not options.types:
+            show_types(filings, new)
+            continue
+        for f in reversed(filings):
+            print(f"  {f['accession_number']}  {f['form']:10} filed {f['filing_date']}"
+                  + (f"  period {f['period_end']}" if f["period_end"] else "")
+                  + (f"  items {f['items']}" if f["items"] else "")
+                  + ("  held" if f["downloaded"] else "") + f"\n    {f['url']}")
+    print(f"\nEvery filing, with its link: {coverage.data / 'filings.csv'}")
+
+
+def get_command(coverage, options):
+    if not options.types and not options.numbers:
+        sys.exit("Say what to download, with --types or --numbers.")
+    tickers = [t.upper() for t in options.tickers]
+    for ticker in tickers:
+        if ticker not in coverage.companies:
+            sys.exit(f"{ticker} has not been listed yet; use list first.")
+    if options.numbers and len(tickers) > 1:
+        sys.exit("Use --numbers with one company at a time.")
+    wanted, since = [], years_ago(options.years) if options.years else ""
+    for ticker in tickers:
+        for kind in options.types:
+            if not coverage.select(ticker, [kind], since):
+                print(f"{ticker}: no filings of type {kind} in the list")
+        if options.types:
+            wanted += coverage.select(ticker, options.types, since)
+    for number in options.numbers:
+        filing = coverage.filings.get(number) or dict(
+            ticker=tickers[0], cik=coverage.companies[tickers[0]]["cik"],
+            accession_number=number, filing_date="")
+        if filing["ticker"] != tickers[0]:
+            sys.exit(f"{number} is a {filing['ticker']} filing.")
+        if filing not in wanted:
+            wanted.append(filing)
+    if not wanted:
+        sys.exit("Nothing to download.")
+    failed = coverage.download(wanted)
+    for f in wanted:
+        if f not in failed:
+            f.setdefault("url", filing_url(f))
+            coverage.filings[f["accession_number"]] = f
     coverage.save()
-    if options.command != "get":
-        for ticker in tickers:
-            mine = [f for f in coverage.filings.values() if f["ticker"] == ticker]
-            held = Counter(role(f) or "other" for f in mine if f["downloaded"])
-            print(f"{ticker} holds " + (", ".join(
-                f"{n} {kind}{'s' if n > 1 else ''}" for kind, n in sorted(held.items()))
-                or "nothing") + f"; {sum(not f['downloaded'] for f in mine)} other "
-                "filings are listed in filings.csv")
     if failed:
         sys.exit(f"{len(failed)} filings were not downloaded; run the command again.")
+    print(f"Files are in {coverage.archive.raw}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="See what companies have filed with the "
+                                                 "SEC, then download what you choose.")
+    commands = parser.add_subparsers(dest="command", required=True)
+    types = f"form types as list shows them, or {EARNINGS} or {STANDARD}"
+    listing = commands.add_parser("list", help="show what is available")
+    listing.add_argument("tickers", nargs="*", metavar="company",
+                         help="tickers or CIK numbers (default: all listed before)")
+    listing.add_argument("--years", type=int, help="how far back (default 10)")
+    listing.add_argument("--types", nargs="+", default=[], metavar="TYPE",
+                         help="show each filing of these types: " + types)
+    get = commands.add_parser("get", help="download filings from the list")
+    get.add_argument("tickers", nargs="+", metavar="company")
+    get.add_argument("--types", nargs="+", default=[], metavar="TYPE", help=types)
+    get.add_argument("--numbers", nargs="+", default=[], metavar="ACCESSION",
+                     help="particular filings, by accession number")
+    get.add_argument("--years", type=int, help="only the last so many years")
+    for command in (listing, get):
+        add_data_option(command)
+    options = parser.parse_args()
+    run = list_command if options.command == "list" else get_command
+    run(Coverage(options.data), options)
 
 
 if __name__ == "__main__":

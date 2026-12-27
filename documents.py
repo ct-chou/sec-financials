@@ -1,7 +1,7 @@
 """Make searchable text copies of the downloaded documents.
 
     python3 documents.py                      write the text copies and the list
-    python3 documents.py find "some words"    search them (add --ticker NKE)
+    python3 documents.py find "some words"    search them (add --ticker ABC)
 
 Add --data FOLDER as for download.py. Reads only downloaded files; makes no network
 calls. The copies are for finding things. The original is what to read and quote.
