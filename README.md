@@ -1,138 +1,156 @@
-# SEC financial data collector
+# SEC filings downloader
 
-Collects what companies filed with the SEC, as they filed it: financial statements,
-original documents and searchable text. It covers the companies in `companies.csv`,
-currently Netflix, JPMorgan Chase, Nike and Walmart. Python 3 standard library only.
-There are three parts:
+Shows what companies have filed with the SEC, downloads what you choose from that list,
+and presents it as it was filed. You also choose where the files are kept.
 
-- **Complete statements** (`statements.py`): every statement in a filing, as reported.
-  Needs no mappings.
-- **Original documents** (`documents.py`): filings, exhibits, earnings releases and
-  annual reports, with searchable text copies.
-- **Mapped figures** (`collector.py`): the optional analytical layer from the pilot,
-  driven by `mappings.csv`. See [Financial-Data-Pilot.md](Financial-Data-Pilot.md).
+| Script | What it does |
+|---|---|
+| `download.py` | Lists what is available and downloads what you choose. The only one that goes online. |
+| `statements.py` | Collects every financial statement in each 10-K and 10-Q. |
+| `documents.py` | Makes searchable text copies of the documents, and searches them. |
 
 **Principle:** present what was filed, as it was filed. If something is ambiguous, label
 it `ambiguous` and stop there: no diagnosis, no company-specific rule, no guess. An agent
 or analyst looks into it and notes the conclusion. Change the code only for errors in
 reading, not to interpret a company's layout.
 
+## Use
+
+Needs Python 3 and nothing else, except `pdftotext` (poppler-utils) to search PDFs.
+The SEC asks for a name and contact email with each request:
+
 ```bash
 export SEC_USER_AGENT="Your Name you@example.com"
-python3 download.py                      # network; keeps files already saved
-python3 statements.py                    # raw/ -> output/statements/
-python3 documents.py                     # raw/ -> output/text/ and document lists
-python3 documents.py find "operating margin of" --company netflix
-python3 collector.py                     # raw/ -> output/observations.csv
-python3 compare.py                       # observations.csv against answer_key.csv
-python3 -m unittest test_challenge test_statements test_documents
 ```
 
-To add a company, edit `companies.csv` and `filings.csv` (put `yes` under `statements`),
-not the code. The analytical layer also needs `mappings.csv` and `splits.csv`.
+**1. See what is available** for one or more companies. This downloads no filings:
 
-## Complete statements
+```bash
+python3 download.py list NKE JPM --years 10
+```
 
-The source is the set of statement pages the SEC renders for each filing (`R2.htm` and
-so on). `output/statements/<company>/<accession>.csv` has one row per filled cell:
+It shows each type of filing, how many there are, how many of those are amendments, how
+many are new since you last looked and how many you already have. To see each filing of a type, with its number and link:
 
-- `displayed` is the text on the page. `value` is that number in full, with the
-  printed sign. `filed_value` is the XBRL fact, whose sign can differ.
-- `row`, `column`, `level`, `section` and `column_heading` keep the layout. Headings
-  have `row_type` `heading` or `section` and no value.
+```bash
+python3 download.py list NKE --types 8-K
+```
+
+A filing is never changed once made. A correction is a new filing with its own number and
+date, and `/A` after its form type, however many corrections there have been. It may
+contain only the part that changed, so read it with the original. A company can also
+restate a figure in a later report without an amendment. `accepted` is when the SEC took
+the filing in, in New York time.
+
+**2. Download what you want** from the list, by type:
+
+```bash
+python3 download.py get NKE JPM --types 10-K 10-Q --years 5
+```
+
+Two names stand for groups: `earnings` is the 8-Ks that announce results, and `standard`
+is 10-K, 10-Q, earnings, annual reports (ARS) and proxy statements (DEF 14A). Put quotes
+round a type with a space in it, such as `"DEF 14A"`. Or ask for single filings by number:
+
+```bash
+python3 download.py get NKE --numbers 0000320187-26-000212
+```
+
+A request for more than 200 filings you do not have stops before downloading and tells
+you the number. Add `--yes` to go ahead.
+
+**Later, for updates,** run the same two commands. `list` with no company checks every
+company you have listed, and `get` skips whatever you already have.
+
+Then collect the statements, make the text copies and search:
+
+```bash
+python3 statements.py NKE
+python3 documents.py
+python3 documents.py find "operating margin" --ticker NKE
+```
+
+**Where files go:** the folder in `--data FOLDER`, or in the variable `SEC_DATA_DIR`, or
+else `data/` here, which Git ignores. Any folder works, including one that a cloud drive
+keeps in sync. Use the same folder each time, because it holds the record of what you
+already have.
+
+## What is downloaded
+
+Only what you ask for. For each filing that is the document and its exhibits, and for a
+10-K or 10-Q also its statement pages and XBRL data. Asking for a type includes its
+amendments. Images are linked, not downloaded. Call transcripts are not collected.
+
+A filing is never downloaded twice. If a download is interrupted, or a file is deleted,
+run the same command again and only the missing filings are fetched.
+
+Ten years of the `standard` group for Nike is 101 filings: about 7 minutes and 290 MB. One year of JPMorgan Chase
+is 10 filings: under a minute and 118 MB. Listing takes a few seconds.
+
+## The data folder
+
+| File | Contents |
+|---|---|
+| `companies.csv` | The companies listed, how far back, and when last checked |
+| `filings.csv` | Every filing in the period, with a link, and `yes` if downloaded |
+| `raw/<ticker>/<accession>/` | Original files, never edited. XBRL data is gzipped. |
+| `raw/manifest.csv` | The link, time and SHA-256 checksum of every original |
+| `output/statements/<ticker>/` | One CSV of statements per filing, and one of checks |
+| `output/text/<ticker>/` | Text copies, for searching only |
+| `output/documents.csv` | Every document, with its link and status |
+
+## Statements
+
+The source is the set of statement pages the SEC makes for each filing. Each filled cell
+is a row:
+
+- `displayed` is the text on the page. `value` is that number in full, with the printed
+  sign. `filed_value` is the company's tagged figure, whose sign can differ.
 - `check_status` is `passed`, `flagged` (the number differs from the filed data or could
   not be read) or `ambiguous` (it does not lead to exactly one filed figure; `displayed`
   is kept and `value` is blank).
+- `row`, `column`, `level`, `section` and `column_heading` keep the layout.
 - `dimensions` is blank for whole-company figures. The same tag can appear twice on a
   page, so do not look figures up by tag alone.
 - Opening balances carry their own date, not the column's.
 
-`<accession>_checks.csv` lists what was checked: each number against the filed XBRL
-fact for its tag, period and breakdown; the printed statement against the page, in both
-directions; and the company's own sums. `information` marks figures that the SEC's
-page shows but the printed statement does not. `not tested` lists sums with a part the
-company did not file.
+`<accession>_checks.csv` lists what was checked: each number against the company's tagged
+data, the page against the printed document, and the company's own sums. `information`
+marks figures the SEC's page shows but the printed statement does not. `printed but not
+collected` means the reverse, so read the original for those rows. `not tested` marks
+sums with a missing part, and documents from before about 2019, whose text is not tagged.
 
-All three sources come from one company document, so agreement shows that the figures
-were copied correctly, not that the company tagged them correctly. Labels can carry
-additions by the SEC, such as "(in shares)"; quote from the original filing.
+Agreement shows that figures were copied correctly, not that the company tagged them
+correctly. Labels can carry additions by the SEC, such as "(in shares)".
 
-## Original documents
+Many ambiguous numbers in one filing suggest a reading error in the code. Report those.
 
-For each 10-K and 10-Q with `yes` under `statements`, `download.py` also saves its
-exhibits, the earnings release (an 8-K with item 2.02 filed within 60 days of the period
-end) and, for a 10-K, the annual report to shareholders (form ARS). These are chosen by
-form and date only.
+## Documents
 
-- `output/documents.csv` lists every document with its link, checksum and status:
-  - `saved`: the original is under `raw/`. Large files are gzipped; the checksum is of
-    the original.
-  - `text only`: a PDF over 5 MB. The link, checksum and text are kept, not the PDF.
-  - `images only`: scanned pages. Its text copy is nearly empty; open the original.
-  - `garbled`: some pages came out as nonsense because the PDF does not record which
-    letters its shapes stand for. Those pages carry a warning in the text copy, and
-    searches name the document. Open the original.
-  - `link only`: an image, not saved.
-  - `missing`: expected but not found.
-- `output/text/` holds the text copies, one line per paragraph or table row, with page
-  and section markers. They are for searching. Read and quote the original.
-- `output/filings_available.csv` lists the company's other 10-K, 10-Q, 8-K, ARS and proxy
-  filings. To collect one, add it to `extra_documents.csv` and run `download.py`.
-- `python3 download.py --refresh-index` updates that list. Older lists are kept.
+Read and quote the original, not the text copy. `status` in `output/documents.csv` is:
 
-PDF text needs `pdftotext` (poppler-utils) when downloading, and nothing after that.
-Investor presentations are included only if filed with the SEC. Earnings call
-transcripts are not collected.
+- `saved`: downloaded, with a text copy.
+- `garbled` or `images only`: the text cannot be searched reliably. Searches name these
+  documents, so that nothing found is not taken for nothing there.
+- `link only`: an image.
+- `no text` or `missing`: no text could be made, or the file was not downloaded.
 
-## Nike test
+## Tests
 
-Nike was the first company the code had not been built on. Run with the code frozen
-(commit 76d0637), it did not pass:
+```bash
+python3 -m unittest discover -s tests -t .
+```
 
-- **Statements (fixed since):** 253 of 659 numbers were flagged and left blank because
-  dates in May were not read. All 659 now pass. Nike is therefore no longer an unseen
-  test; that needs another company.
-- **Annual report (labelled since):** the text of 188 of the PDF's 196 pages is garbled,
-  and nothing reported it. It is now marked `garbled`; the text itself is not repaired.
-
-## Walmart test
-
-Run with the code frozen (commit 41addee); only `companies.csv` and `filings.csv`
-changed, and the outputs here are what that code produced.
-
-- **Statements:** 940 of 948 numbers passed. Eight share counts in the 10-Q's equity
-  statement are on rows without a date, so they are marked ambiguous.
-- **Documents:** all collected; no garbled pages.
-
-## Where the pilot goes beyond its spec
-
-- `filings.csv` lists which filings to read. Two Netflix filings beyond the pilot four
-  are there for the split and Q3 cash flow tests. A blank `notes_file` means
-  breakdowns are not collected for that filing.
-- `companies.csv` has `share_rounding_unit`, because JPMorgan prints shares to 0.1
-  million but dollars to 1 million. The share check needs it.
-- A `not_reported` mapping names the tag to watch. If a filing uses it, the row is
-  flagged.
-- The files' `datp` field holds whole days with the opposite sign to the SEC guide's
-  description. The code follows the files, and flags any date that does not match
-  exactly one Company Facts period.
-- Purchases of property and equipment stay positive, as the SEC stores them.
-  `compare.py` reverses the sign.
-- A check that cannot run (for example, no earlier period) is recorded in `note`.
-
-## Mapping approvals
-
-A person approves every change to `mappings.csv`. Add a row here each time.
-
-| Date | Approved by | Rows | SHA-256 of `mappings.csv` |
-|---|---|---|---|
-| 2026-12-26 | Chris | All 23 (Netflix 11, JPMorgan Chase 12) | `745303c41dc776539ea95b1104c3f47e088ca3b8209d1567bd4849cab5048dee` |
+They run offline on the filings in `tests/data` (12 MB; for new cases add a short extract,
+not a whole filing). `tests/answer_key.csv` holds figures
+copied by hand from Netflix and JPMorgan Chase filings; never edit it to make a test pass.
+[Financial-Data-Pilot.md](Financial-Data-Pilot.md) is the plan for the original pilot,
+which this tool has replaced.
 
 ## Licence and disclaimer
 
 The [MIT licence](LICENSE) covers this project's own code and documentation. It does not
-cover the company filings and the text and data taken from them under `raw/` and
-`output/`, which belong to their owners.
+cover company filings, including those in `tests/data`, which belong to their owners.
 
 This project is not investment advice and may contain errors; check the original filings.
 It is not affiliated with or endorsed by the SEC or any company it covers.
