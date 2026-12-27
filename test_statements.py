@@ -10,6 +10,19 @@ from decimal import Decimal
 import statements as s
 
 KEY = s.read_csv(s.ROOT / "answer_key.csv")
+# The tag each answer key line uses, approved with the pilot mappings.
+KEY_TAGS = {
+    "operating_income": "OperatingIncomeLoss",
+    "net_income": "NetIncomeLoss",
+    "diluted_eps": "EarningsPerShareDiluted",
+    "diluted_shares": "WeightedAverageNumberOfDilutedSharesOutstanding",
+    "total_assets": "Assets",
+    "total_liabilities": "Liabilities",
+    "total_equity": "StockholdersEquity",
+    "operating_cash_flow": "NetCashProvidedByUsedInOperatingActivities",
+    "purchases_of_property_and_equipment": "PaymentsToAcquirePropertyPlantAndEquipment",
+    "net_income_to_common_stockholders": "NetIncomeLossAvailableToCommonStockholdersDiluted",
+}
 CIKS = {c["company"]: c["cik"] for c in s.read_csv(s.ROOT / "companies.csv")}
 INFO = [f for f in s.read_csv(s.ROOT / "filings.csv") if f["statements"]]
 FILINGS = {f["accession_number"]: s.Filing(f, CIKS[f["company"]]) for f in INFO}
@@ -21,6 +34,13 @@ UNDATED = {("0000104169-25-000191", "R5.htm", row, shown) for row, shown in (
     (2, "8,054"), (22, "8,049"), (36, "8,035"), (48, "8,034"), (49, "8,024"),
     (68, "7,986"), (81, "7,975"), (92, "7,972"))}
 CELL = re.compile(r'(<td class="nump?">)([^<]*\d[^<]*)')
+
+
+def key_tag(line):
+    if line["metric"] == "revenue":
+        return {"Netflix": "Revenues", "JPMorgan Chase":
+                "RevenuesNetOfInterestExpense"}[line["company"]]
+    return KEY_TAGS[line["metric"]]
 
 
 class Altered:
@@ -107,8 +127,6 @@ class Reproduction(unittest.TestCase):
                 self.assertEqual(found, expected, f"{accession} {page}")
 
     def test_answer_key_figures_with_their_printed_sign(self):
-        tags = {(m["company"], m["metric"]): m["tag"] for m in
-                s.read_csv(s.ROOT / "mappings.csv") if not m["segments"]}
         tested = 0
         for k in KEY:
             if k["accession_number"] not in RESULTS or k["segment"] or \
@@ -116,7 +134,7 @@ class Reproduction(unittest.TestCase):
                 continue
             hits = {r["value"] for r in RESULTS[k["accession_number"]][0]
                     if r["row_type"] == "value" and not r["dimensions"]
-                    and r["tag"].split("_", 1)[1] == tags[k["company"], k["metric"]]
+                    and r["tag"].split("_", 1)[1] == key_tag(k)
                     and (r["period_start"], r["period_end"]) ==
                     (k["period_start"], k["period_end"])}
             self.assertEqual(hits, {Decimal(k["value"])}, k)
