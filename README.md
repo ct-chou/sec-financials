@@ -61,7 +61,8 @@ already have.
 - Annual reports to shareholders and proxy statements
 - Amendments to any of these
 
-Other 8-Ks are listed in `filings.csv` and downloaded only with `get`. Images are linked,
+Every other filing in the period you chose, of any type, is listed in `filings.csv` with
+a link, and downloaded only with `get`. Images are linked,
 not downloaded. Call transcripts are not collected.
 
 A filing is never downloaded twice. If a download is interrupted, or a file is deleted,
@@ -75,7 +76,7 @@ is 10 filings: under a minute and 118 MB. An update with nothing new takes a sec
 | File | Contents |
 |---|---|
 | `companies.csv` | The companies covered, how far back, and when last checked |
-| `filings.csv` | Their filings, with a link, and `yes` if downloaded |
+| `filings.csv` | Every filing in the period, with a link, and `yes` if downloaded |
 | `raw/<ticker>/<accession>/` | Original files, never edited. XBRL data is gzipped. |
 | `raw/manifest.csv` | The link, time and SHA-256 checksum of every original |
 | `output/statements/<ticker>/` | One CSV of statements per filing, and one of checks |

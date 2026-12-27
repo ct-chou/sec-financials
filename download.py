@@ -8,7 +8,7 @@ Add --data FOLDER to choose where files are kept, or set SEC_DATA_DIR. The defau
 a folder named data here. The only script that uses the network. In that folder:
 
     companies.csv      the companies covered
-    filings.csv        their filings, downloaded or not
+    filings.csv        every filing they made, downloaded or not
     raw/               original files, as filed
     raw/manifest.csv   each file's link, time and checksum
 """
@@ -41,7 +41,6 @@ MANIFEST_FIELDS = ["saved_file", "url", "retrieved_at", "sha256", "saved_sha256"
 PERIODIC = ("10-K", "10-KT", "10-Q", "10-QT")
 PACKAGE = {**dict.fromkeys(PERIODIC, "periodic report"),
            "ARS": "annual report", "DEF 14A": "proxy statement"}
-LISTED = {*PACKAGE, "8-K"}  # forms in filings.csv, with their amendments
 MIN_GAP = 0.2  # seconds between requests; the SEC allows 10 a second
 _last_request = 0.0
 
@@ -278,14 +277,14 @@ def find_company(name):
 
 
 def list_filings(ticker, cik, since):
-    """(company name, the SEC's list of LISTED forms filed on or after since)"""
+    """(company name, the SEC's list of every filing made on or after since)"""
     entries = []
 
     def keep(table):
         for form, filed, end, items, accession, main in zip(*(table[f] for f in (
                 "form", "filingDate", "reportDate", "items", "accessionNumber",
                 "primaryDocument"))):
-            if base_form(form) in LISTED and filed >= since:
+            if filed >= since:
                 entry = dict(ticker=ticker, cik=str(cik), form=form, filing_date=filed,
                              period_end=end, items=items, accession_number=accession)
                 entries.append(dict(entry, url=filing_url(entry) + main))

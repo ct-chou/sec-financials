@@ -19,6 +19,8 @@ FILINGS = [f for f in d.read_csv(DATA / "filings.csv") if f["ticker"] == "NFLX"]
 OTHER = dict(form="8-K", filing_date="2025-12-05", period_end="2025-12-05", items="1.01",
              accession_number="0001065280-25-000460", url="x/other.htm")
 
+INSIDER = dict(OTHER, form="4", items="", accession_number="0001065280-25-000461")
+
 
 def refused(url, code, **headers):
     message = Message()
@@ -56,7 +58,7 @@ class Commands(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.data = Path(folder.name) / "anywhere"
-        self.sec = PretendSEC(FILINGS + [OTHER])
+        self.sec = PretendSEC(FILINGS + [OTHER, INSIDER])
 
     def run_command(self, *arguments):
         """(printed text, exit message or None)"""
@@ -80,7 +82,9 @@ class Commands(unittest.TestCase):
         self.assertIsNone(stopped, printed)
         self.assertEqual(self.held(), {f["accession_number"] for f in FILINGS})
         self.assertNotIn(OTHER["accession_number"], self.held())
-        self.assertIn("1 other filings are listed", printed)
+        self.assertIn("2 other filings are listed", printed)
+        listed = {f["accession_number"] for f in d.read_csv(self.data / "filings.csv")}
+        self.assertLessEqual({f["accession_number"] for f in (OTHER, INSIDER)}, listed)
         new = d.Archive(self.data)
         for name, entry in SAVED.entries.items():
             if name.startswith("NFLX/"):
