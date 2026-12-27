@@ -231,6 +231,15 @@ class Corruption(unittest.TestCase):
         self.assertGreater(len([r for r in values(rows)
                                 if r["check_status"] != "passed"]), 50)
 
+    def test_heading_that_no_filed_figure_has_is_ambiguous(self):
+        page = page_named(NFLX, "of stockholders")
+        text = page_text(NFLX, page).replace("Retained Earnings", "Restatement Adjustment")
+        rows, _ = s.process(Altered(NFLX, {page: text}))
+        changed = [r for r in values(rows) if "Restatement" in r["column_heading"]]
+        self.assertGreater(len(changed), 5)
+        self.assertEqual({(r["check_status"], r["value"]) for r in changed},
+                         {("ambiguous", "")})
+
     def test_missing_page(self):
         page = page_named(JPM, "statements of income")
         _, checks = s.process(Altered(JPM, {page: "missing"}))

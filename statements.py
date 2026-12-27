@@ -401,12 +401,10 @@ class PageReader:
             return ["unreadable number"]
         number, percent = parsed
         contexts, unexplained = self.matching_contexts(tag, period, headings)
-        if len(contexts) != 1:
+        if len(contexts) != 1 or unexplained:
             return [AMBIGUOUS]
         context = contexts[0]
         facts = self.filing.facts[tag][context]
-        for heading in unexplained:
-            problems.append(f"heading not matched to the fact: {heading}")
         unit = sorted({u for _, u, _ in facts})[0]
         scale = 1 if "/" in unit or unit == "pure" else self.scales.get(unit, 1)
         value = number / 100 if percent else number * scale
