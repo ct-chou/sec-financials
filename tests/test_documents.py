@@ -77,8 +77,10 @@ class Originals(unittest.TestCase):
 
     def test_undownloaded_or_damaged_filing_gives_a_clear_error(self):
         filing = dict(ticker="X", cik="1", form="8-K", accession_number="1-2-3")
-        with self.assertRaisesRegex(FileNotFoundError, "has not been downloaded"):
-            d.convert(filing, ARCHIVE, OUTPUT)
+        filing.update(filing_date="", period_end="")
+        row, = d.convert(filing, ARCHIVE, OUTPUT)  # the other filings are still read
+        self.assertEqual(row["status"], "missing")
+        self.assertIn("has not been downloaded", row["note"])
         name, entry = next(iter(ARCHIVE.entries.items()))
         with mock.patch.dict(ARCHIVE.entries, {name: dict(entry, saved_sha256="0")}):
             with self.assertRaisesRegex(ValueError, "does not match"):

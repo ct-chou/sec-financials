@@ -18,16 +18,16 @@ import argparse
 import html
 import io
 import re
-import sys
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from html.parser import HTMLParser
 
-from download import (PERIODIC, Archive, add_data_option, base_form, data_files,
-                      filing_documents, filing_folder, header_name, read_csv,
-                      report_pages, statement_pages, write_csv)
+from download import (DEFAULT, PERIODIC, STATEMENTS, SUMMARY, Archive, add_data_option,
+                      base_form, data_files, filing_documents, filing_folder, finish,
+                      get_hint, header_name, is_readable, lacking_for_statements,
+                      read_csv, report_pages, statement_pages, write_csv)
 
 FIELDS = ["ticker", "cik", "accession_number", "form", "filing_date",
           "statement", "page", "row", "column", "row_type", "level", "section",
@@ -141,26 +141,44 @@ class Filing:
                 raise ValueError(f"{filing['accession_number']}: {field} is "
                                  f"{' '.join(found[field])}, filings.csv has {value}")
         self.pages, self.reports = [], []
-        if not archive.find(f"{filing_folder(filing)}/FilingSummary.xml"):
+        documents = filing_documents(header)
+        self.lacks_summary = not self.holds(SUMMARY) and \
+            any(name == SUMMARY for _, name, _ in documents)
+        if not self.holds(SUMMARY):
             return
-        summary = self.read("FilingSummary.xml")
+        summary = self.read(SUMMARY)
         self.reports, self.pages = report_pages(summary), statement_pages(summary)
         if not self.pages:
             return
-        documents = filing_documents(header)
-        self.document = self.read(next(
-            name for kind, name, _ in documents if kind == filing["form"])
-            ).decode("utf-8", "replace")
         files = data_files(documents)
+        # The document and the company's sums are only checked against, so the
+        # statements can be read without them.
+        main = next(name for kind, name, _ in documents if kind == filing["form"])
+        self.not_held = [n for n in (main, files.get("cal")) if n and not self.holds(n)]
+        self.document = None if main in self.not_held else \
+            self.read(main).decode("utf-8", "replace")
         self._load_facts(self.read(files["instance"]))
         self._load_labels(ET.fromstring(self.read(files["lab"])))
         self._load_presentation(ET.fromstring(self.read(files["pre"])))
         self.sums = defaultdict(lambda: defaultdict(list))
-        if "cal" in files:
+        if "cal" in files and files["cal"] not in self.not_held:
             self._load_calculations(ET.fromstring(self.read(files["cal"])))
 
     def read(self, name):
         return self.archive.read(f"{filing_folder(self.info)}/{name}")
+
+    def holds(self, name):
+        return self.archive.held(f"{filing_folder(self.info)}/{name}")
+
+    def absence(self, name):
+        """(check status, words) for a file that is not here: "missing" if it was
+        asked for as part of the filing, else "not requested"."""
+        state, reason = self.archive.status(self.info, name)
+        words = {"removed": "was removed since it was downloaded",
+                 "failed": f"was not downloaded ({reason})"}.get(
+                     state, "was not downloaded")
+        asked = self.archive.was_requested(self.info, name, DEFAULT, STATEMENTS)
+        return "missing" if asked else "not requested", words
 
     def _load_facts(self, data):
         """facts[tag][(start, end, dimensions)] = set of (value, unit, decimals)"""
@@ -570,6 +588,8 @@ def check_printed(filing, readers):
     """Every tagged number printed in the statement tables is on a rendered page,
     with the same value."""
     results = []
+    if filing.document is None:
+        return [("printed statement", "", "not tested", "the document is not held")]
     tables = printed_tables(filing)
     if not tables:  # before about 2019 the document itself was not tagged
         return [("printed statement", "", "not tested",
@@ -662,11 +682,10 @@ def process(filing):
     accession = filing.info["accession_number"]
     for report in filing.pages:
         name, page = clean(report["ShortName"]), report["HtmlFileName"]
-        if not filing.archive.find(f"{filing_folder(filing.info)}/{page}"):
-            checks.append(("page", name, "missing",
-                           f"{page} is a statement but was not downloaded, so nothing "
-                           f"on it was read; use download.py get {filing.info['ticker']} "
-                           f"--numbers {accession} --files {page}"))
+        if not filing.holds(page):
+            status, words = filing.absence(page)
+            checks.append(("page", name, status, f"{page} is a statement but {words}, so "
+                           f"nothing on it was read; use {get_hint(filing.info, [page])}"))
             continue
         try:
             reader = PageReader(filing, report)
@@ -682,6 +701,13 @@ def process(filing):
                        f"{page}: {counts['passed']} numbers match the filed data, "
                        f"{counts['flagged']} flagged, {counts['ambiguous']} ambiguous"))
     checks += check_printed(filing, readers) + check_sums(filing, readers)
+    for name in filing.not_held:
+        status, words = filing.absence(name)
+        if status == "missing":
+            checks.append(("page", "", "missing", f"{name} {words}, so not everything was "
+                           f"checked; use {get_hint(filing.info, [name])}"))
+        elif name.endswith("_cal.xml"):
+            checks.append(("sum", "", "not tested", f"{name} is not held"))
     checks.append(("coverage", "", "information",
                    f"{len(readers)} of {len(filing.pages)} statement pages read; "
                    f"{len(filing.reports) - len(filing.pages)} other entries in the SEC's "
@@ -694,52 +720,121 @@ def plain(row):
     return {k: f"{v:f}" if isinstance(v, Decimal) else v for k, v in row.items()}
 
 
+def removed_since(info, archive):
+    """Files that the statements are read from and that were downloaded, then removed."""
+    folder = filing_folder(info)
+    try:
+        exhibits = {name for kind, name, _ in filing_documents(archive.read(
+            f"{folder}/{header_name(info)}")) if is_readable(info, kind)
+            and kind != info["form"]}
+    except (OSError, ValueError):
+        exhibits = set()
+    return [n for n in archive.folders.get(folder, []) if not archive.held(n)
+            and n.rsplit("/", 1)[1] not in exhibits]
+
+
+def unreadable(info, archive):
+    """(check status, detail) if what statements are read from is not here, or None."""
+    filing_name = header_name(info)
+    if not archive.held(f"{filing_folder(info)}/{filing_name}"):
+        return "missing", f"the filing's index page is not here; use " \
+            f"{get_hint(info, [filing_name])}"
+    lacking = lacking_for_statements(archive, info)
+    if not lacking:
+        return None
+    asked = archive.was_requested(info, "", DEFAULT, STATEMENTS)
+    return "missing" if asked else "not requested", \
+        f"not extracted without {', '.join(lacking)}; use download.py get " \
+        f"{info['ticker']} --numbers {info['accession_number']} --group statements"
+
+
+def extract(info, archive, output):
+    """Write one filing's statements and checks. Returns {"result": ..., "detail": ...,
+    "problems": how many}, with counts if the statements were read."""
+    target = output / "statements" / filing_folder(info)
+    rows_file, checks_file = (target.with_name(target.name + end)
+                              for end in (".csv", "_checks.csv"))
+
+    def result(word, detail="", problems=0, **more):
+        return dict(result=word, detail=detail, problems=problems, **more)
+    if (gone := removed_since(info, archive)) and rows_file.exists():
+        return result("kept", f"{len(gone)} of the files it was read from were removed, so "
+                      "the earlier output was kept")
+    try:
+        absent = unreadable(info, archive)
+        filing = None if absent else Filing(info, archive)
+        if filing and filing.lacks_summary:
+            status, words = filing.absence(SUMMARY)
+            absent = status, (f"the SEC's list of pages, {SUMMARY}, {words}; use "
+                              f"{get_hint(info, [SUMMARY])}")
+        if absent:
+            write_csv(rows_file, FIELDS, [])
+            write_csv(checks_file, CHECK_FIELDS, [dict(zip(CHECK_FIELDS, (
+                info["accession_number"], "page", "", *absent)))])
+            return result(*absent, problems=absent[0] == "missing")
+        if not filing.pages:
+            return result("none", "the SEC has no statement pages for this filing")
+        rows, checks = process(filing)
+    except (OSError, ValueError, KeyError, StopIteration, ET.ParseError) as error:
+        return result("failed", f"not read: {error!r}", 1)
+    write_csv(rows_file, FIELDS, map(plain, rows))
+    write_csv(checks_file, CHECK_FIELDS, checks)
+    numbers = Counter(r["check_status"] for r in rows if r["row_type"] == "value")
+    return result(
+        "extracted", next(c["detail"] for c in checks if c["check"] == "coverage"),
+        numbers["flagged"] + sum(c["status"] in ("flagged", "missing") for c in checks),
+        numbers={s: numbers[s] for s in ("passed", "flagged", "ambiguous")},
+        checks={f"{check} {status}": n for (check, status), n in sorted(Counter(
+            (c["check"], c["status"]) for c in checks).items())},
+        missing=[f"{c['statement']}: {c['detail']}" for c in checks
+                 if c["status"] == "missing"],
+        output=str(rows_file))
+
+
+def build(data, tickers=(), output=None):
+    """Extract the statements of every downloaded 10-K and 10-Q; return the results."""
+    archive, output, results = Archive(data), output or data / "output", []
+    for info in read_csv(data / "filings.csv"):
+        if tickers and info["ticker"] not in tickers or not archive.state(info):
+            continue
+        found = dict(result="unsupported", problems=0, detail="statements are extracted "
+                     "only from 10-K and 10-Q") if base_form(info["form"]) not in PERIODIC \
+            else extract(info, archive, output)
+        results.append(dict({k: info[k] for k in ("ticker", "accession_number", "form",
+                                                  "period_end")}, **found))
+        show(results[-1])
+    return results
+
+
+def show(found):
+    name = f"{found['ticker']} {found['form']} {found['period_end']}"
+    if found["result"] == "extracted":
+        numbers = found["numbers"]
+        print(f"{name}: {numbers['passed']} numbers passed, {numbers['flagged']} flagged, "
+              f"{numbers['ambiguous']} ambiguous")
+        print("  " + ", ".join(f"{check}: {n}" for check, n in found["checks"].items()))
+        print("  " + found["detail"])
+        for text in found["missing"]:
+            print(f"  MISSING: {text}")
+    elif found["result"] != "unsupported":
+        print(f"{name}: " + "MISSING: " * (found["result"] == "missing")
+              + found["detail"])
+
+
 def main():
     parser = argparse.ArgumentParser(description="Collect the financial statements of "
                                                  "every downloaded 10-K and 10-Q.")
     parser.add_argument("tickers", nargs="*", metavar="ticker", help="default: all")
     add_data_option(parser)
     options = parser.parse_args()
-    archive = Archive(options.data)
-    wanted = {t.upper() for t in options.tickers}
-    flagged, unread = 0, Counter()
-    for info in read_csv(options.data / "filings.csv"):
-        if not info["downloaded"] or wanted and info["ticker"] not in wanted:
-            continue
-        if base_form(info["form"]) not in PERIODIC:
-            unread[info["form"]] += 1
-            continue
-        name = f"{info['ticker']} {info['form']} {info['period_end']}"
-        try:
-            filing = Filing(info, archive)
-        except (OSError, ValueError, KeyError, StopIteration, ET.ParseError) as error:
-            print(f"{name}: not read: {error!r}")
-            flagged += 1
-            continue
-        if not filing.pages:
-            print(f"{name}: the SEC has no statement pages for this filing")
-            continue
-        rows, checks = process(filing)
-        target = options.data / "output" / "statements" / filing_folder(info)
-        write_csv(target.with_name(target.name + ".csv"), FIELDS, map(plain, rows))
-        write_csv(target.with_name(target.name + "_checks.csv"), CHECK_FIELDS, checks)
-        numbers = Counter(r["check_status"] for r in rows if r["row_type"] == "value")
-        results = Counter((c["check"], c["status"]) for c in checks)
-        print(f"{name}: "
-              f"{numbers['passed']} numbers passed, {numbers['flagged']} flagged, "
-              f"{numbers['ambiguous']} ambiguous")
-        print("  " + ", ".join(f"{check} {status}: {n}" for (check, status), n
-                               in sorted(results.items())))
-        print("  " + next(c["detail"] for c in checks if c["check"] == "coverage"))
-        for c in checks:
-            if c["status"] == "missing":
-                print(f"  MISSING: {c['statement']}: {c['detail']}")
-        flagged += numbers["flagged"] + sum(c["status"] in ("flagged", "missing")
-                                            for c in checks)
-    if unread:
-        print("Not read, because statements are extracted only from 10-K and 10-Q: "
-              + ", ".join(f"{n} {form}" for form, n in sorted(unread.items())))
-    sys.exit(1 if flagged else 0)
+
+    def command():
+        results = build(options.data, {t.upper() for t in options.tickers})
+        if unread := Counter(r["form"] for r in results if r["result"] == "unsupported"):
+            print("Not read, because statements are extracted only from 10-K and 10-Q: "
+                  + ", ".join(f"{n} {form}" for form, n in sorted(unread.items())))
+        return results, 1 if any(r["problems"] for r in results) else 0
+    finish(options, command)
 
 
 if __name__ == "__main__":

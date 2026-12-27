@@ -146,7 +146,7 @@ class Normal(unittest.TestCase):
                    and r["category"].startswith("EX-3")]
         for r in missing:
             self.assertEqual((r["retrieval"], r["tables_inside"]),
-                             ("not downloaded", "unknown"))
+                             ("available", "unknown"))
 
     def test_filing_without_a_summary_says_so(self):
         self.assertIn("FilingSummary.xml", self.counts[EARNINGS]["note"])
@@ -184,7 +184,7 @@ class Failures(unittest.TestCase):
         row = next(r for r in rows.values() if r["item"] == "summary entry"
                    and r["location"] == page)
         self.assertEqual((row["category"], row["retrieval"], row["extraction"]),
-                         ("Uncategorized", "not downloaded", "none"))
+                         ("Uncategorized", "available", "none"))
         self.assertIn(f"--files {page}", row["reason"])
 
     def test_damaged_document_is_reported(self):
