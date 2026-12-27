@@ -1,0 +1,205 @@
+"""Tests for download.py against a pretend SEC that serves the files in tests/data."""
+import contextlib
+import io
+import json
+import os
+import sys
+import tempfile
+import unittest
+import urllib.error
+from email.message import Message
+from pathlib import Path
+from unittest import mock
+
+import download as d
+
+DATA = Path(__file__).parent / "data"
+SAVED = d.Archive(DATA)
+FILINGS = [f for f in d.read_csv(DATA / "filings.csv") if f["ticker"] == "NFLX"]
+OTHER = dict(form="8-K", filing_date="2025-12-05", period_end="2025-12-05", items="1.01",
+             accession_number="0001065280-25-000460", url="x/other.htm")
+
+
+def refused(url, code, **headers):
+    message = Message()
+    for name, value in headers.items():
+        message[name.replace("_", "-")] = value
+    return urllib.error.HTTPError(url, code, "refused", message, None)
+
+
+class PretendSEC:
+    def __init__(self, filings):
+        self.filings, self.asked, self.broken = filings, [], set()
+
+    def __call__(self, url):
+        self.asked.append(url)
+        if url in self.broken:
+            raise refused(url, 404)
+        when = "2026-12-27T00:00:00+00:00"
+        if url == d.TICKERS_URL:
+            return json.dumps({"0": dict(cik_str=1065280, ticker="NFLX")}).encode(), when
+        if url.startswith(d.SUBMISSIONS_URL):
+            table = {to: [f[key] for f in self.filings] for to, key in (
+                ("form", "form"), ("filingDate", "filing_date"), ("items", "items"),
+                ("reportDate", "period_end"), ("accessionNumber", "accession_number"),
+                ("primaryDocument", "url"))}
+            return json.dumps(dict(name="NETFLIX INC", tickers=["NFLX"], filings=dict(
+                recent=table, files=[]))).encode(), when
+        for name, entry in SAVED.entries.items():
+            if entry["url"] == url:
+                return SAVED.read(name.removesuffix(".gz")), when
+        raise refused(url, 404)
+
+
+class Commands(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.data = Path(folder.name) / "anywhere"
+        self.sec = PretendSEC(FILINGS + [OTHER])
+
+    def run_command(self, *arguments):
+        """(printed text, exit message or None)"""
+        printed = io.StringIO()
+        with mock.patch.object(d, "fetch_once", self.sec), \
+                mock.patch.object(sys, "argv", ["download.py", *arguments, "--data",
+                                                str(self.data)]), \
+                contextlib.redirect_stdout(printed):
+            try:
+                d.main()
+            except SystemExit as stop:
+                return printed.getvalue(), stop.code
+        return printed.getvalue(), None
+
+    def held(self):
+        return {f["accession_number"] for f in d.read_csv(self.data / "filings.csv")
+                if f["downloaded"]}
+
+    def test_add_downloads_the_package_and_lists_the_rest(self):
+        printed, stopped = self.run_command("add", "nflx")
+        self.assertIsNone(stopped, printed)
+        self.assertEqual(self.held(), {f["accession_number"] for f in FILINGS})
+        self.assertNotIn(OTHER["accession_number"], self.held())
+        self.assertIn("1 other filings are listed", printed)
+        new = d.Archive(self.data)
+        for name, entry in SAVED.entries.items():
+            if name.startswith("NFLX/"):
+                self.assertEqual(new.find(name.removesuffix(".gz"))["sha256"],
+                                 entry["sha256"])
+
+    def test_update_downloads_only_what_is_new(self):
+        newest, self.sec.filings = FILINGS[0], FILINGS[1:]
+        self.run_command("add", "NFLX")
+        self.sec.asked = []
+        self.run_command("update")
+        self.assertEqual(len(self.sec.asked), 1)  # the SEC's list and nothing else
+        self.sec.filings = FILINGS
+        self.data.joinpath("companies.csv").write_text(
+            self.data.joinpath("companies.csv").read_text().rsplit(",", 1)[0] +
+            f",{newest['filing_date']}\n")
+        self.sec.asked = []
+        self.run_command("update", "NFLX")
+        self.assertIn(newest["accession_number"], self.held())
+        folder = newest["accession_number"].replace("-", "")
+        self.assertTrue(all(folder in url for url in self.sec.asked[1:]))
+
+    def test_years_limits_how_far_back(self):
+        with mock.patch.object(d, "years_ago", return_value="2026-01-01"):
+            self.run_command("add", "NFLX", "--years", "1")
+        self.assertEqual(self.held(), {f["accession_number"] for f in FILINGS
+                                       if f["filing_date"] >= "2026-01-01"})
+        self.run_command("add", "NFLX")  # further back adds the older ones
+        self.assertEqual(len(self.held()), len(FILINGS))
+
+    def test_get_fetches_one_filing(self):
+        with mock.patch.object(d, "years_ago", return_value="2026-12-01"):
+            self.run_command("add", "NFLX")
+        self.assertEqual(self.held(), set())
+        wanted = next(f for f in FILINGS if f["form"] == "8-K")
+        self.run_command("get", "NFLX", wanted["accession_number"])
+        self.assertEqual(self.held(), {wanted["accession_number"]})
+        row = next(f for f in d.read_csv(self.data / "filings.csv") if f["downloaded"])
+        self.assertEqual((row["form"], row["filing_date"], row["period_end"]),
+                         ("8-K", wanted["filing_date"], wanted["period_end"]))
+
+    def test_failed_filing_is_reported_and_finished_next_time(self):
+        first = min(FILINGS, key=lambda f: f["filing_date"])
+        names = [e["url"] for n, e in SAVED.entries.items()
+                 if first["accession_number"] in n]
+        self.sec.broken = {names[-1]}
+        printed, stopped = self.run_command("add", "NFLX")
+        self.assertIn("FAILED", printed)
+        self.assertIn("1 filings were not downloaded", stopped)
+        self.assertEqual(len(self.held()), len(FILINGS) - 1)
+        self.sec.broken = set()
+        self.assertIsNone(self.run_command("update")[1])
+        self.assertEqual(len(self.held()), len(FILINGS))
+
+    def test_deleted_file_is_fetched_again(self):
+        self.run_command("add", "NFLX")
+        lost = next(self.data.glob("raw/NFLX/*/ex991*"))
+        lost.unlink()
+        self.run_command("update")
+        self.assertTrue(lost.exists())
+
+    def test_company_that_is_unknown_or_not_covered(self):
+        self.assertIn("lists no company", self.run_command("add", "ZZZZ")[1])
+        self.assertIn("not covered", self.run_command("update", "ZZZZ")[1])
+
+    def test_data_folder_is_the_users_choice(self):
+        for setting, expected in (("/elsewhere", "/elsewhere"), ("", str(d.ROOT / "data"))):
+            with mock.patch.dict(os.environ, SEC_DATA_DIR=setting):
+                parser = d.argparse.ArgumentParser()
+                d.add_data_option(parser)
+                self.assertEqual(str(parser.parse_args([]).data), expected)
+                self.assertEqual(str(parser.parse_args(["--data", "/mine"]).data), "/mine")
+
+
+class Package(unittest.TestCase):
+    def test_what_is_in_it(self):
+        for form, items, expected in (
+                ("10-K", "", "periodic report"), ("10-Q/A", "", "periodic report"),
+                ("8-K", "2.02,9.01", "earnings release"), ("8-K", "5.02,9.01", ""),
+                ("ARS", "", "annual report"), ("DEF 14A", "", "proxy statement"),
+                ("424B2", "", "")):
+            self.assertEqual(d.role(dict(form=form, items=items)), expected, form)
+
+
+class Requests(unittest.TestCase):
+    def attempt(self, *results):
+        """(result or error, seconds waited) when requests end in these results."""
+        with mock.patch.object(d, "fetch_once", side_effect=results), \
+                mock.patch.object(d.time, "sleep") as sleep, \
+                contextlib.redirect_stdout(io.StringIO()):
+            try:
+                result = d.fetch("u")
+            except OSError as error:
+                result = error
+        return result, [c.args[0] for c in sleep.call_args_list]
+
+    def test_too_many_requests_waits_as_asked(self):
+        self.assertEqual(self.attempt(refused("u", 429, Retry_After="7"), "ok"), ("ok", [7]))
+        self.assertEqual(self.attempt(refused("u", 429), "ok"), ("ok", [60]))
+
+    def test_busy_server_is_retried_and_refusal_is_not(self):
+        self.assertEqual(self.attempt(refused("u", 503), OSError(), "ok"), ("ok", [2, 4]))
+        error, waits = self.attempt(refused("u", 404))
+        self.assertEqual((error.code, waits), (404, []))
+        self.assertEqual(self.attempt(*[refused("u", 503)] * 4)[1], [2, 4, 8])
+
+    def test_every_request_keeps_the_gap(self):
+        class Response(io.BytesIO):
+            headers = {}
+        with mock.patch.object(d.urllib.request, "urlopen", lambda *a, **k: Response(b"x")), \
+                mock.patch.object(d.time, "monotonic", return_value=100.0), \
+                mock.patch.object(d.time, "sleep") as sleep, \
+                mock.patch.object(d, "_last_request", 99.95), \
+                mock.patch.dict(os.environ, SEC_USER_AGENT="test"):
+            d.fetch_once("https://example.com")
+            d.fetch_once("https://example.com")
+        self.assertAlmostEqual(sleep.call_args_list[0].args[0], d.MIN_GAP - 0.05)
+        self.assertAlmostEqual(sleep.call_args_list[1].args[0], d.MIN_GAP)
+
+
+if __name__ == "__main__":
+    unittest.main()

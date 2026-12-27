@@ -1,35 +1,31 @@
-"""Make searchable text copies of the saved original documents.
+"""Make searchable text copies of the downloaded documents.
 
-    python3 documents.py                      write the text copies and the two lists
-    python3 documents.py find "some words"    search them (add --company NAME)
+    python3 documents.py                      write the text copies and the list
+    python3 documents.py find "some words"    search them (add --ticker NKE)
 
-Reads only saved files; makes no network calls. The copies are for finding things.
-The saved original, or its link at the SEC, is what to read and quote.
+Add --data FOLDER as for download.py. Reads only downloaded files; makes no network
+calls. The copies are for finding things. The original is what to read and quote.
 
-    output/text/<company>/<accession>/<file>.txt   text copies
-    output/documents.csv                           every document, saved or not
-    output/filings_available.csv                   what else the company has filed
+    output/text/<ticker>/<accession>/<file>.txt    text copies
+    output/documents.csv                           every document in every filing
 """
-import csv
-import gzip
-import hashlib
+import argparse
 import re
+import shutil
+import subprocess
 import sys
 import unicodedata
-from collections import defaultdict
+from collections import Counter
 from html.parser import HTMLParser
-from pathlib import Path
 
-from download import (filing_documents, filing_folder, filing_url, is_readable,
-                      read_csv, read_index, related_filings)
+from download import (Archive, add_data_option, filing_documents, filing_folder,
+                      filing_url, header_name, is_readable, read_csv, role, write_csv)
 
-ROOT = Path(__file__).resolve().parent
-TEXT = ROOT / "output" / "text"
-DOCUMENT_FIELDS = ["company", "form_type", "role", "filing_date", "accession_number",
-                   "document", "description", "file", "status", "characters", "pages",
-                   "text_file", "saved_original", "url", "sha256", "note"]
-AVAILABLE_FIELDS = ["company", "form", "filing_date", "report_date", "items",
-                    "accession_number", "collected", "url"]
+DOCUMENT_FIELDS = ["ticker", "form", "role", "filing_date", "period_end",
+                   "accession_number", "document", "description", "file", "status",
+                   "characters", "pages", "text_file", "saved_original", "url", "sha256",
+                   "note"]
+RULE = "-" * 72  # ends the heading of each text copy
 BLOCKS = {"p", "div", "tr", "table", "li", "ul", "ol", "h1", "h2", "h3", "h4", "h5",
           "h6", "hr", "title", "body"}
 VOID = {"br", "hr", "img", "meta", "link", "input", "col"}
@@ -191,7 +187,7 @@ def mark_garbled(lines):
     """(lines with a warning under each garbled page's marker, number of them)"""
     pages, count = [], 0
     for line in lines:
-        if line.startswith("[[page "):
+        if line.startswith("[[page ") or not pages:
             pages.append([])
         pages[-1].append(line)
     for page in pages:
@@ -203,138 +199,103 @@ def mark_garbled(lines):
 
 # ---------------------------------------------------------------- all documents
 
-def collected_filings():
-    """Every filing whose documents are wanted, with the role it was chosen for,
-    and a list of (filing, role) for related filings that were not found."""
-    manifest = read_csv(ROOT / "raw" / "manifest.csv")
-    covered = [f for f in read_csv(ROOT / "filings.csv") if f["statements"]]
-    filings, absent = [], []
-    for filing in covered:
-        index = read_index(filing["company"], manifest)
-        filings.append(dict(filing, role="periodic report"))
-        for role, found in related_filings(filing, index):
-            filings += [dict(f, role=role) for f in found]
-            if not found:
-                absent.append((filing, role))
-    filings += [dict(f, role=f["reason"]) for f in
-                read_csv(ROOT / "extra_documents.csv")]
-    return filings, absent
+def pdf_text(data):
+    """A PDF's text, or None if pdftotext (poppler-utils) is not installed."""
+    if not shutil.which("pdftotext"):
+        return None
+    return subprocess.run(["pdftotext", "-enc", "UTF-8", "-", "-"], input=data,
+                          capture_output=True, check=True).stdout.decode("utf-8")
 
 
-def saved_text(entry):
-    data = (ROOT / "raw" / entry["saved_file"]).read_bytes()
-    if hashlib.sha256(data).hexdigest() != entry["saved_sha256"]:
-        raise ValueError(f"{entry['saved_file']} does not match manifest.csv")
-    return gzip.decompress(data).decode("utf-8", "replace")
+def read_lines(name, data):
+    """A document's text as lines, or None if it cannot be extracted here."""
+    if name.lower().endswith(".pdf"):
+        text = pdf_text(data)
+        return None if text is None else pdf_lines(text)
+    text = data.decode("utf-8", "replace")
+    if name.lower().endswith(".txt"):
+        return ["[[page 1]]"] + [l for l in map(clean, text.split("\n")) if l]
+    return html_lines(text)
 
 
-def convert(filing, cik, manifest):
+def convert(filing, archive, output):
     """Write one filing's text copies; return its rows for documents.csv."""
     folder = filing_folder(filing)
-    header = (ROOT / "raw" / folder /
-              f"{filing['accession_number']}-index-headers.html").read_bytes()
-    filed = re.search(rb"^<FILING-DATE>(\d{4})(\d\d)(\d\d)", header, re.M)
-    filed = b"-".join(filed.groups()).decode()
+    header = archive.read(f"{folder}/{header_name(filing)}")
     rows = []
     for kind, name, description in filing_documents(header):
         if not is_readable(filing, kind) and kind != "GRAPHIC":
             continue
-        url = filing_url(filing, cik) + name
         row = dict.fromkeys(DOCUMENT_FIELDS, "")
-        row.update(company=filing["company"], form_type=filing["form_type"],
-                   role=filing["role"], filing_date=filed,
-                   accession_number=filing["accession_number"], document=kind,
+        row.update({k: filing[k] for k in ("ticker", "form", "filing_date", "period_end",
+                                           "accession_number")})
+        row.update(role=role(filing), document=kind, file=name,
                    description="" if description == kind else description,
-                   file=name, url=url, status="link only")
+                   url=filing_url(filing) + name, status="link only")
         rows.append(row)
         if kind == "GRAPHIC":
             row["note"] = "image; not saved"
             continue
-        is_pdf = name.lower().endswith(".pdf")
-        entry = manifest.get(f"{folder}/{name}" + (".txt.gz" if is_pdf else ".gz"))
+        entry = archive.find(f"{folder}/{name}")
         if entry is None:
-            row.update(status="missing", note="run download.py")
+            row.update(status="missing", note="not downloaded")
             continue
-        text = saved_text(entry)
-        lines = pdf_lines(text) if is_pdf else html_lines(text)
+        row.update(status="saved", saved_original=f"raw/{entry['saved_file']}",
+                   sha256=entry["sha256"])
+        lines = read_lines(name, archive.read(f"{folder}/{name}"))
+        if lines is None:
+            row.update(status="no text", note="install pdftotext (poppler-utils)")
+            continue
         lines, garbled = mark_garbled(lines)
-        original = entry if not is_pdf else manifest.get(f"{folder}/{name}")
         words = sum(len(l) for l in lines if not MARKER.match(l))
-        row.update(status="saved" if original else "text only", characters=words,
-                   pages=sum(l.startswith("[[page ") for l in lines),
-                   text_file=f"output/text/{folder}/{name}.txt", sha256=entry["sha256"],
-                   saved_original=f"raw/{original['saved_file']}" if original else "",
-                   note="" if original else entry["filter"])
         images = sum(l.startswith("[[image ") for l in lines)
+        row.update(characters=words, pages=sum(l.startswith("[[page ") for l in lines),
+                   text_file=f"output/text/{folder}/{name}.txt")
         if words < 200 * row["pages"] and images >= row["pages"] / 2:
             row.update(status="images only", note=f"{images} page images; the text "
                        "cannot be searched, so open the original")
         elif not words:
             row.update(status="no text", note="nothing readable was extracted")
         elif garbled:
-            row.update(status="garbled", note="; ".join(filter(None, [
-                f"{garbled} of {row['pages']} pages are garbled and cannot be searched "
-                "reliably, so open the original", row["note"]])))
+            row.update(status="garbled", note=f"{garbled} of {row['pages']} pages are "
+                       "garbled and cannot be searched reliably, so open the original")
         top = ["EXTRACTED TEXT FOR SEARCHING - NOT THE ORIGINAL DOCUMENT",
-               f"{filing['company']} {filing['form_type']} filed {filed}, "
+               f"{filing['ticker']} {filing['form']} filed {filing['filing_date']}, "
                f"document {kind}, accession number {filing['accession_number']}",
-               f"Original: {url}", f"SHA-256 of original: {entry['sha256']}",
+               f"Original: {row['url']}", f"SHA-256 of original: {entry['sha256']}",
                "Pages are counted from the start of the file. Section markers end with "
-               "the anchor to add to the link.", "-" * 72]
-        path = TEXT / folder / f"{name}.txt"
+               "the anchor to add to the link.", RULE]
+        path = output / "text" / folder / f"{name}.txt"
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("\n".join(top + lines) + "\n", encoding="utf-8")
     return rows
 
 
-def write_csv(path, fields, rows):
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fields, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
-
-
-def build():
-    companies = {c["company"]: c["cik"] for c in read_csv(ROOT / "companies.csv")}
-    entries = read_csv(ROOT / "raw" / "manifest.csv")
-    manifest = {e["saved_file"]: e for e in entries}
-    filings, absent = collected_filings()
+def build(data, output=None):
+    """Convert every downloaded filing; return the rows of documents.csv."""
+    archive, output = Archive(data), output or data / "output"
     rows = []
-    for filing in filings:
-        rows += convert(filing, companies[filing["company"]], manifest)
-    for filing, role in absent:
-        rows.append(dict(dict.fromkeys(DOCUMENT_FIELDS, ""), company=filing["company"],
-                         role=role, status="missing",
-                         note=f"none found for the {filing['form_type']} to "
-                              f"{filing['period_end']}; try download.py "
-                              "--refresh-index"))
-    write_csv(ROOT / "output" / "documents.csv", DOCUMENT_FIELDS, rows)
-    collected = {f["accession_number"] for f in filings}
-    available = []
-    for company, cik in companies.items():
-        for e in read_index(company, entries):
-            link = filing_url(dict(accession_number=e["accessionNumber"]), cik)
-            available.append(dict(
-                company=company, form=e["form"], filing_date=e["filingDate"],
-                report_date=e["reportDate"], items=e["items"],
-                accession_number=e["accessionNumber"], url=link + e["primaryDocument"],
-                collected="yes" if e["accessionNumber"] in collected else ""))
-    write_csv(ROOT / "output" / "filings_available.csv", AVAILABLE_FIELDS, available)
+    for filing in read_csv(data / "filings.csv"):
+        if filing["downloaded"]:
+            rows += convert(filing, archive, output)
+    write_csv(output / "documents.csv", DOCUMENT_FIELDS, rows)
     return rows
 
 
-def find(phrase, company=""):
+def find(output, phrase, ticker=""):
     """Where a phrase appears: document, page, section, line and link. Ignores case,
     spacing, curly quotes and long dashes."""
     def plain(text):
         text = text.translate(str.maketrans("‘’“”–—\xa0", "''\"\"-- "))
         return clean(text).lower()
     wanted, hits = plain(phrase), []
-    for row in read_csv(ROOT / "output" / "documents.csv"):
-        if not row["text_file"] or company.lower() not in row["company"].lower():
+    for row in read_csv(output / "documents.csv"):
+        if not row["text_file"] or ticker.upper() not in ("", row["ticker"]):
             continue
         page, section, anchor = "", "", ""
-        lines = (ROOT / row["text_file"]).read_text(encoding="utf-8").split("\n")
+        lines = (output.parent / row["text_file"]).read_text(
+            encoding="utf-8").split("\n")
+        start = lines.index(RULE) + 1
         for number, line in enumerate(lines, 1):
             if marker := MARKER.match(line):
                 if marker[1] == "page":
@@ -342,48 +303,48 @@ def find(phrase, company=""):
                 elif marker[1] == "section":
                     section, _, anchor = marker[2].rpartition(" #")
                 continue
-            if number > 6 and wanted in plain(line):
+            if number > start and wanted in plain(line):
                 hits.append(dict(row, page=page, section=section, line=number,
                                  text=line, link=row["url"] + (
                                      f"#{anchor}" if anchor else "")))
     return hits
 
 
-def unsearchable(company=""):
+def unsearchable(output, ticker=""):
     """Documents that a search can miss words in."""
-    return [r for r in read_csv(ROOT / "output" / "documents.csv")
+    return [r for r in read_csv(output / "documents.csv")
             if r["status"] in ("garbled", "images only", "no text")
-            and company.lower() in r["company"].lower()]
+            and ticker.upper() in ("", r["ticker"])]
 
 
 def main():
-    arguments = sys.argv[1:]
-    if arguments[:1] == ["find"]:
-        company = ""
-        if "--company" in arguments:
-            i = arguments.index("--company")
-            company = arguments[i + 1]
-            del arguments[i:i + 2]
-        hits = find(" ".join(arguments[1:]), company)
+    parser = argparse.ArgumentParser(description="Make and search text copies of the "
+                                                 "downloaded documents.")
+    parser.add_argument("command", nargs="?", choices=["find"], help="search the copies")
+    parser.add_argument("words", nargs="*", help="words to find, as a phrase")
+    parser.add_argument("--ticker", default="", help="search one company only")
+    add_data_option(parser)
+    options = parser.parse_intermixed_args()
+    output = options.data / "output"
+    if options.command == "find":
+        if not options.words:
+            parser.error("give the words to find")
+        hits = find(output, " ".join(options.words), options.ticker)
         for h in hits:
-            at = clean(h["text"])
             if h["status"] == "garbled":
                 print("WARNING: garbled document; open the original")
-            print(f"{h['company']} {h['form_type']} {h['document']} filed "
+            print(f"{h['ticker']} {h['form']} {h['document']} filed "
                   f"{h['filing_date']}, page {h['page']}"
                   + (f", {h['section']}" if h["section"] else ""))
-            print(f"  {at[:300]}{'...' if len(at) > 300 else ''}")
+            print(f"  {h['text'][:300]}{'...' if len(h['text']) > 300 else ''}")
             print(f"  {h['text_file']}:{h['line']}\n  {h['link']}\n")
         print(f"{len(hits)} found")
-        for r in unsearchable(company):
-            print(f"Not reliably searched: {r['company']} {r['form_type']} "
+        for r in unsearchable(output, options.ticker):
+            print(f"Not reliably searched: {r['ticker']} {r['form']} "
                   f"{r['document']} filed {r['filing_date']} ({r['note']})\n  {r['url']}")
         return
-    rows = build()
-    counts = defaultdict(int)
-    for r in rows:
-        counts[r["status"]] += 1
-    print(f"{len(rows)} documents: " + ", ".join(
+    counts = Counter(r["status"] for r in build(options.data))
+    print(f"{sum(counts.values())} documents: " + ", ".join(
         f"{n} {status}" for status, n in sorted(counts.items())))
     sys.exit(1 if counts["missing"] or counts["no text"] else 0)
 

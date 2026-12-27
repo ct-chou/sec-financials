@@ -1,21 +1,22 @@
 """Turn the SEC's rendered statement pages into one CSV per filing, and verify them.
 
-Reads only saved files; makes no network calls and needs no mappings. Each filled
+    python3 statements.py [TICKER ...] [--data FOLDER]
+
+Reads only downloaded files; makes no network calls and needs no mappings. Each filled
 cell of each page becomes a row that keeps the original label, order, text and sign.
 
 Every number is verified, not searched for: the page layout and the filing's own
 presentation file say which tag, period and breakdown a cell must be, and that one
-fact is looked up in the filing's XBRL data and compared. A number
-that differs from its fact is flagged. A number that does not lead to exactly one fact
-is ambiguous: it is shown as printed and left for the reader to look into.
+fact is looked up in the filing's XBRL data and compared. A number that differs from
+its fact is flagged. A number that does not lead to exactly one fact is ambiguous: it
+is shown as printed and left for the reader to look into.
 
-    output/statements/<company>/<accession>.csv          the statements
-    output/statements/<company>/<accession>_checks.csv   what was checked
+    output/statements/<ticker>/<accession>.csv          the statements
+    output/statements/<ticker>/<accession>_checks.csv   what was checked
 """
-import csv
-import gzip
-import hashlib
+import argparse
 import html
+import io
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -23,12 +24,12 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from html.parser import HTMLParser
-from pathlib import Path
 
-from download import filing_folder, read_csv, statement_pages
+from download import (PERIODIC, Archive, add_data_option, base_form, data_files,
+                      filing_documents, filing_folder, header_name, read_csv,
+                      statement_pages, write_csv)
 
-ROOT = Path(__file__).resolve().parent
-FIELDS = ["company", "cik", "accession_number", "form_type", "filing_date",
+FIELDS = ["ticker", "cik", "accession_number", "form", "filing_date",
           "statement", "page", "row", "column", "row_type", "level", "section",
           "label", "column_heading", "displayed", "value", "unit", "period_start",
           "period_end", "dimensions", "tag", "filed_value", "check_status", "note"]
@@ -45,10 +46,10 @@ SCALES = {"Units": 1, "Thousands": 10**3, "Millions": 10**6, "Billions": 10**9,
 CURRENCIES = {"$": "USD", "€": "EUR", "£": "GBP", "¥": "JPY"}
 MONTHS = "Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec"
 # The SEC's pages write "Feb. 28, 2026" but "May 31, 2026".
-DATE = re.compile(rf"\b({MONTHS})\.? (\d{{2}}), (\d{{4}})")
+DATE = re.compile(rf"\b({MONTHS})\.? (\d{{1,2}}), (\d{{4}})")
 AMBIGUOUS = "Ambiguous: shown as printed. Check the original."
 # Text the SEC's renderer appends to a company's own label.
-ADDED = re.compile(rf" at (?:{MONTHS})\.? \d{{2}}, \d{{4}}$| \((?:in|shares|usd)[^()]*\)$",
+ADDED = re.compile(rf" at (?:{MONTHS})\.? \d{{1,2}}, \d{{4}}$| \((?:in|shares|usd)[^()]*\)$",
                    re.IGNORECASE)
 
 
@@ -126,47 +127,48 @@ def parse_number(text):
 class Filing:
     """One filing's saved files."""
 
-    def __init__(self, filing, cik, raw=ROOT / "raw"):
-        self.info, self.cik = filing, cik
-        self.folder = raw / filing_folder(filing)
-        accession = filing["accession_number"]
-        header = self.read(f"{accession}-index-headers.html").decode("utf-8", "replace")
-        found = dict(re.findall(r"^<(TYPE|PERIOD|FILING-DATE|CIK)>(\S+)", header, re.M))
-        wanted = {"TYPE": filing["form_type"], "CIK": f"{int(cik):010d}",
+    def __init__(self, filing, archive):
+        self.info, self.archive = filing, archive
+        header = self.read(header_name(filing))
+        text = header.decode("utf-8", "replace")
+        found = defaultdict(set)
+        for field, value in re.findall(r"^<(TYPE|PERIOD|CIK)>(\S+)", text, re.M):
+            found[field].add(value)
+        wanted = {"TYPE": filing["form"], "CIK": f"{int(filing['cik']):010d}",
                   "PERIOD": filing["period_end"].replace("-", "")}
         for field, value in wanted.items():
-            if found.get(field) != value:
-                raise ValueError(f"{accession}: {field} is {found.get(field)}, "
-                                 f"filings.csv implies {value}")
-        filed = found["FILING-DATE"]
-        self.filed = f"{filed[:4]}-{filed[4:6]}-{filed[6:]}"
-        summary = self.read("FilingSummary.xml")
-        self.pages = statement_pages(summary)
-        main = next(f.text for f in ET.fromstring(summary).iter("File")
-                    if f.get("doctype") == filing["form_type"])
-        stem = main.rsplit(".", 1)[0]
-        self.document = self.read(main + ".gz").decode("utf-8")
-        self._load_facts(self.path(f"{stem}_htm.xml.gz"))
-        self._load_labels(ET.fromstring(self.read(f"{stem}_lab.xml.gz")))
-        self._load_presentation(ET.fromstring(self.read(f"{stem}_pre.xml.gz")))
-        self._load_calculations(ET.fromstring(self.read(f"{stem}_cal.xml.gz")))
-
-    def path(self, name):
-        return self.folder / name
+            if value not in found[field]:
+                raise ValueError(f"{filing['accession_number']}: {field} is "
+                                 f"{' '.join(found[field])}, filings.csv has {value}")
+        self.pages = []
+        if not archive.find(f"{filing_folder(filing)}/FilingSummary.xml"):
+            return
+        self.pages = statement_pages(self.read("FilingSummary.xml"))
+        if not self.pages:
+            return
+        documents = filing_documents(header)
+        self.document = self.read(next(
+            name for kind, name, _ in documents if kind == filing["form"])
+            ).decode("utf-8", "replace")
+        files = data_files(documents)
+        self._load_facts(self.read(files["instance"]))
+        self._load_labels(ET.fromstring(self.read(files["lab"])))
+        self._load_presentation(ET.fromstring(self.read(files["pre"])))
+        self.sums = defaultdict(lambda: defaultdict(list))
+        if "cal" in files:
+            self._load_calculations(ET.fromstring(self.read(files["cal"])))
 
     def read(self, name):
-        data = self.path(name).read_bytes()
-        return gzip.decompress(data) if name.endswith(".gz") else data
+        return self.archive.read(f"{filing_folder(self.info)}/{name}")
 
-    def _load_facts(self, path):
+    def _load_facts(self, data):
         """facts[tag][(start, end, dimensions)] = set of (value, unit, decimals)"""
         prefixes, root = {}, None
-        with gzip.open(path) as source:
-            for event, item in ET.iterparse(source, ("start-ns", "start")):
-                if event == "start-ns":
-                    prefixes[item[1]] = item[0]
-                elif root is None:
-                    root = item
+        for event, item in ET.iterparse(io.BytesIO(data), ("start-ns", "start")):
+            if event == "start-ns":
+                prefixes[item[1]] = item[0]
+            elif root is None:
+                root = item
         self.contexts, units = {}, {}
         for c in root.iter(XBRLI + "context"):
             period = c.find(XBRLI + "period")
@@ -184,10 +186,14 @@ class Filing:
         self.facts = defaultdict(lambda: defaultdict(set))
         for f in root:
             if f.get("unitRef") and f.get(XSI_NIL) != "true":
+                try:
+                    value = Decimal(f.text)
+                except (TypeError, InvalidOperation):
+                    continue  # not a number; what is printed for it stays ambiguous
                 uri, name = f.tag[1:].split("}")
                 self.facts[f"{prefixes[uri]}_{name}"][
                     self.contexts[f.get("contextRef")]].add(
-                    (Decimal(f.text), units[f.get("unitRef")], f.get("decimals")))
+                    (value, units[f.get("unitRef")], f.get("decimals")))
 
     @staticmethod
     def _links(root, kind):
@@ -222,7 +228,7 @@ class Filing:
 
             def walk(label, label_role, level):
                 self.nodes[role].append((locators[label], label_role, level))
-                for a in sorted(children[label], key=lambda a: Decimal(a.get("order"))):
+                for a in sorted(children[label], key=lambda a: Decimal(a.get("order") or 1)):
                     preferred = a.get("preferredLabel") or "label"
                     walk(a.get(XLINK + "to"), preferred.split("/")[-1], level + 1)
             for top in sorted(tops):
@@ -441,9 +447,9 @@ class PageReader:
         output, section = [], ""
         base = dict.fromkeys(FIELDS, "")
         info = self.filing.info
-        base.update(company=info["company"], cik=self.filing.cik,
+        base.update(ticker=info["ticker"], cik=info["cik"],
                     accession_number=info["accession_number"],
-                    form_type=info["form_type"], filing_date=self.filing.filed,
+                    form=info["form"], filing_date=info["filing_date"],
                     statement=self.name, page=self.report["HtmlFileName"])
         for number, (row, span) in enumerate(zip(self.body, self.spans()), 1):
             if not row["cells"]:
@@ -554,6 +560,9 @@ def check_printed(filing, readers):
     with the same value."""
     results = []
     tables = printed_tables(filing)
+    if not tables:  # before about 2019 the document itself was not tagged
+        return [("printed statement", "", "not tested",
+                 "the numbers in this document are not tagged")]
     anywhere = printed_in_text(filing)
     collected = {key for r in readers for key in r.used}
     for reader in readers:
@@ -659,43 +668,41 @@ def process(filing):
                   for c in checks]
 
 
-def write_csv(path, fields, rows):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fields, lineterminator="\n")
-        writer.writeheader()
-        for r in rows:
-            writer.writerow({k: f"{v:f}" if isinstance(v, Decimal) else v
-                             for k, v in r.items()})
-
-
-def verify_checksums(filing, raw=ROOT / "raw"):
-    folder = filing_folder(filing) + "/"
-    entries = [e for e in read_csv(raw / "manifest.csv")
-               if e["saved_file"].startswith(folder)]
-    if not entries:
-        raise ValueError(f"{folder} has no saved files; run download.py")
-    for e in entries:
-        path = raw / e["saved_file"]
-        if path.exists() and \
-                hashlib.sha256(path.read_bytes()).hexdigest() != e["saved_sha256"]:
-            raise ValueError(f"{e['saved_file']} does not match manifest.csv")
+def plain(row):
+    """A row with its numbers written out in full."""
+    return {k: f"{v:f}" if isinstance(v, Decimal) else v for k, v in row.items()}
 
 
 def main():
-    ciks = {c["company"]: c["cik"] for c in read_csv(ROOT / "companies.csv")}
+    parser = argparse.ArgumentParser(description="Collect the financial statements of "
+                                                 "every downloaded 10-K and 10-Q.")
+    parser.add_argument("tickers", nargs="*", metavar="ticker", help="default: all")
+    add_data_option(parser)
+    options = parser.parse_args()
+    archive = Archive(options.data)
+    wanted = {t.upper() for t in options.tickers}
     flagged = 0
-    for info in read_csv(ROOT / "filings.csv"):
-        if not info["statements"]:
+    for info in read_csv(options.data / "filings.csv"):
+        if base_form(info["form"]) not in PERIODIC or not info["downloaded"] or \
+                wanted and info["ticker"] not in wanted:
             continue
-        verify_checksums(info)
-        rows, checks = process(Filing(info, ciks[info["company"]]))
-        target = ROOT / "output" / "statements" / filing_folder(info)
-        write_csv(target.with_name(target.name + ".csv"), FIELDS, rows)
+        name = f"{info['ticker']} {info['form']} {info['period_end']}"
+        try:
+            filing = Filing(info, archive)
+        except (OSError, ValueError, KeyError, StopIteration, ET.ParseError) as error:
+            print(f"{name}: not read: {error!r}")
+            flagged += 1
+            continue
+        if not filing.pages:
+            print(f"{name}: the SEC has no statement pages for this filing")
+            continue
+        rows, checks = process(filing)
+        target = options.data / "output" / "statements" / filing_folder(info)
+        write_csv(target.with_name(target.name + ".csv"), FIELDS, map(plain, rows))
         write_csv(target.with_name(target.name + "_checks.csv"), CHECK_FIELDS, checks)
         numbers = Counter(r["check_status"] for r in rows if r["row_type"] == "value")
         results = Counter((c["check"], c["status"]) for c in checks)
-        print(f"{info['company']} {info['form_type']} {info['period_end']}: "
+        print(f"{name}: "
               f"{numbers['passed']} numbers passed, {numbers['flagged']} flagged, "
               f"{numbers['ambiguous']} ambiguous")
         print("  " + ", ".join(f"{check} {status}: {n}" for (check, status), n
