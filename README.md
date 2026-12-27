@@ -100,7 +100,8 @@ python3 download.py verify
 ```
 
 `get` also checks the filings you ask for. A damaged file is reported, kept under another
-name and downloaded again; `raw/replaced.csv` records it.
+name ending in `.replaced-` and the time, and downloaded again. The scripts read only files
+in `manifest.csv`, which never lists the kept copy; `raw/replaced.csv` does.
 
 Ten years of the `standard` group for Nike is 101 filings: about 7 minutes and 290 MB. One
 year of JPMorgan Chase is 10 filings: under a minute and 118 MB. Listing takes seconds.
@@ -113,6 +114,8 @@ year of JPMorgan Chase is 10 filings: under a minute and 118 MB. Listing takes s
 | `filings.csv` | Every filing in the period, with a link, and `yes` if downloaded |
 | `raw/<ticker>/<accession>/` | Original files, never edited. XBRL data is gzipped. |
 | `raw/manifest.csv` | The link, time and SHA-256 checksum of every original |
+| `raw/replaced.csv` | Damaged or different copies that were kept, with checksums |
+| `raw/added.csv` | Files fetched after their filing, with `--files` |
 | `output/statements/<ticker>/` | One CSV of statements per filing, and one of checks |
 | `output/text/<ticker>/` | Text copies, for searching only |
 | `output/documents.csv` | Every document, with its link and status |
@@ -128,22 +131,36 @@ says it is a statement. Other forms, such as a foreign company's 20-F, are not e
 **A clean result covers only the pages that were read.** The `coverage` check says how many
 were. A statement page that was not downloaded is `missing`, with the command to fetch it.
 
-Each filled cell is a row:
+`row_type` says what each row of the CSV is:
+
+| `row_type` | Meaning | `value` and `check_status` |
+|---|---|---|
+| `value` | A number | Filled in, but `value` is blank if ambiguous or unreadable |
+| `text` | A cell the company filed as text, such as the name of an accounting standard | Blank |
+| `heading`, `section`, `footnote` | Labels and notes on the page | Blank |
+
+For the numbers:
 
 - `displayed` is the text on the page. `value` is that number in full, with the printed
   sign. `filed_value` is the company's tagged figure, whose sign can differ.
 - `check_status` is `passed`, `flagged` (the number differs from the filed data or could
   not be read) or `ambiguous` (it does not lead to exactly one filed figure; `displayed`
   is kept and `value` is blank).
-- `row_type` is `text`, with no value or status, if the company filed the cell as text and
-  not as a number, such as the name of an accounting standard.
 - `row`, `column`, `level`, `section` and `column_heading` keep the layout.
 - `dimensions` is blank for whole-company figures. The same tag can appear twice on a
   page, so do not look figures up by tag alone.
 - Opening balances carry their own date, not the column's.
 
-`<accession>_checks.csv` lists what was checked: each number against the company's tagged
-data, the page against the printed document, and the company's own sums. `information`
+`<accession>_checks.csv` lists what was checked:
+
+| `check` | What it covers | `status` can be |
+|---|---|---|
+| `page` | Each number against the company's tagged data | `passed`, `flagged`, `ambiguous`, `missing` |
+| `printed statement` | The page against the printed document | `passed`, `flagged`, `ambiguous`, `information`, `not tested` |
+| `sum` | The company's own sums | `passed`, `flagged`, `not tested` |
+| `coverage` | How many statement pages were read, and how many other pages were not | `information` |
+
+`statements.py` ends with exit code 1 if anything is `flagged` or `missing`. `information`
 marks figures the SEC's page shows but the printed statement does not. `printed but not
 collected` means the reverse, so read the original for those rows. `not tested` marks
 sums with a missing part, and documents from before about 2019, whose text is not tagged.

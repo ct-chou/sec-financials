@@ -204,6 +204,7 @@ class Commands(unittest.TestCase):
         row, = d.read_csv(self.data / "raw/replaced.csv")
         self.assertEqual((self.data / "raw" / row["kept_as"]).read_bytes(), b"damaged")
         self.assertEqual(row["expected_sha256"], row["new_sha256"])
+        self.assertNotIn(row["kept_as"], d.Archive(self.data).entries)
         self.assertIsNone(self.run_command("verify")[1])
 
     def test_one_more_file_is_fetched_without_the_rest(self):
