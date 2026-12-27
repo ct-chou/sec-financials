@@ -29,12 +29,18 @@ export SEC_USER_AGENT="Your Name you@example.com"
 python3 download.py list NKE JPM --years 10
 ```
 
-It shows each type of filing, how many there are, how many are new since you last looked
-and how many you already have. To see each filing of a type, with its number and link:
+It shows each type of filing, how many there are, how many of those are amendments, how
+many are new since you last looked and how many you already have. To see each filing of a type, with its number and link:
 
 ```bash
 python3 download.py list NKE --types 8-K
 ```
+
+A filing is never changed once made. A correction is a new filing with its own number and
+date, and `/A` after its form type, however many corrections there have been. It may
+contain only the part that changed, so read it with the original. A company can also
+restate a figure in a later report without an amendment. `accepted` is when the SEC took
+the filing in, in New York time.
 
 **2. Download what you want** from the list, by type:
 

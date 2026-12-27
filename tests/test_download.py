@@ -19,7 +19,7 @@ FILINGS = [f for f in d.read_csv(DATA / "filings.csv") if f["ticker"] == "NFLX"]
 OTHER = dict(form="8-K", filing_date="2025-12-05", period_end="2025-12-05", items="1.01",
              accession_number="0001065280-25-000460", url="x/other.htm")
 
-INSIDER = dict(OTHER, form="4", items="", accession_number="0001065280-25-000461")
+INSIDER = dict(OTHER, form="4/A", items="", accepted="2025-12-05T21:19:32.000Z", accession_number="0001065280-25-000461")
 
 
 def refused(url, code, **headers):
@@ -41,9 +41,10 @@ class PretendSEC:
         if url == d.TICKERS_URL:
             return json.dumps({"0": dict(cik_str=1065280, ticker="NFLX")}).encode(), when
         if url.startswith(d.SUBMISSIONS_URL):
-            table = {to: [f[key] for f in self.filings] for to, key in (
+            table = {to: [f.get(key, "") for f in self.filings] for to, key in (
                 ("form", "form"), ("filingDate", "filing_date"), ("items", "items"),
-                ("reportDate", "period_end"), ("accessionNumber", "accession_number"),
+                ("reportDate", "period_end"),
+                ("acceptanceDateTime", "accepted"), ("accessionNumber", "accession_number"),
                 ("primaryDocument", "url"))}
             return json.dumps(dict(name="NETFLIX INC", tickers=["NFLX"], filings=dict(
                 recent=table, files=[]))).encode(), when
@@ -88,16 +89,18 @@ class Commands(unittest.TestCase):
         listed = d.read_csv(self.data / "filings.csv")
         self.assertEqual({f["accession_number"] for f in listed},
                          {f["accession_number"] for f in FILINGS + [OTHER, INSIDER]})
-        counts = {line.split()[0]: line.split()[1:4] for line in printed.split("\n")
+        counts = {line.split()[0]: line.split()[1:5] for line in printed.split("\n")
                   if line.startswith("  ") and "TYPE" not in line}
-        self.assertEqual(counts["8-K"], ["3", "3", "0"])
-        self.assertEqual(counts["earnings"], ["2", "2", "0"])
-        self.assertEqual(counts["4"], ["1", "1", "0"])
-        self.assertEqual(counts["standard"], [str(len(FILINGS))] * 2 + ["0"])
+        self.assertEqual(counts["8-K"], ["3", "0", "3", "0"])
+        self.assertEqual(counts["earnings"], ["2", "0", "2", "0"])
+        self.assertEqual(counts["4"], ["1", "1", "1", "0"])
+        self.assertEqual(counts["standard"], [str(len(FILINGS)), "0", str(len(FILINGS)), "0"])
 
     def test_list_of_a_type_shows_each_filing(self):
         printed, _ = self.run_command("list", "NFLX", "--types", "4")
         self.assertIn(INSIDER["accession_number"], printed)
+        self.assertIn("4/A", printed)
+        self.assertIn("accepted 2025-12-05T16:19:32-05:00", printed)
         self.assertNotIn(OTHER["accession_number"], printed)
 
     def test_get_downloads_only_what_was_asked_for(self):
@@ -124,7 +127,7 @@ class Commands(unittest.TestCase):
         companies.write_text(companies.read_text().rsplit(",", 1)[0]
                              + f",{newest['filing_date']}\n")
         printed, _ = self.run_command("list")
-        self.assertRegex(printed, rf"standard +{len(FILINGS)} +1 +{len(FILINGS) - 1} ")
+        self.assertRegex(printed, rf"standard +{len(FILINGS)} +0 +1 +{len(FILINGS) - 1} ")
         self.sec.asked = []
         self.run_command("get", "NFLX", "--types", "standard")
         self.assertIn(newest["accession_number"], self.held())
@@ -192,6 +195,15 @@ class Commands(unittest.TestCase):
                 d.add_data_option(parser)
                 self.assertEqual(str(parser.parse_args([]).data), expected)
                 self.assertEqual(str(parser.parse_args(["--data", "/mine"]).data), "/mine")
+
+
+class AcceptanceTime(unittest.TestCase):
+    def test_is_shown_in_new_york_time_in_summer_and_winter(self):
+        self.assertEqual(d.new_york_time("2026-07-22T20:15:50.000Z"),
+                         "2026-07-22T16:15:50-04:00")
+        self.assertEqual(d.new_york_time("2026-11-19T21:19:32.000Z"),
+                         "2026-11-19T16:19:32-05:00")
+        self.assertEqual(d.new_york_time(""), "")
 
 
 class Package(unittest.TestCase):

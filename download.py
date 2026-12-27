@@ -30,14 +30,15 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 ROOT = Path(__file__).resolve().parent
 ARCHIVE_URL = "https://www.sec.gov/Archives/edgar/data"
 SUBMISSIONS_URL = "https://data.sec.gov/submissions/"
 TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 COMPANY_FIELDS = ["ticker", "cik", "name", "since", "checked"]
-FILING_FIELDS = ["ticker", "cik", "form", "filing_date", "period_end", "items",
-                 "accession_number", "downloaded", "url"]
+FILING_FIELDS = ["ticker", "cik", "form", "filing_date", "accepted", "period_end",
+                 "items", "accession_number", "downloaded", "url"]
 MANIFEST_FIELDS = ["saved_file", "url", "retrieved_at", "sha256", "saved_sha256"]
 PERIODIC = ("10-K", "10-KT", "10-Q", "10-QT")
 PACKAGE = {**dict.fromkeys(PERIODIC, "periodic report"),
@@ -50,7 +51,7 @@ DESCRIPTIONS = {  # shown by list; a form not named here is shown without one
     "11-K": "employee stock plan report", "SD": "conflict minerals report",
     "3": "insider's first holdings report", "4": "insider trade",
     "5": "insider's yearly report", "144": "notice of planned insider sale",
-    "SC 13G": "large shareholding report", "SCHEDULE 13G": "large shareholder",
+    "SC 13G": "large shareholding report", "SCHEDULE 13G": "large shareholding report",
     "SC 13D": "large or activist shareholding report",
     "SCHEDULE 13D": "large or activist shareholding report",
     "13F-HR": "the company's own share holdings", "S-3": "registration of securities",
@@ -59,6 +60,10 @@ DESCRIPTIONS = {  # shown by list; a form not named here is shown without one
     "FWP": "marketing of securities sold", "CORRESP": "letter to the SEC",
     "UPLOAD": "letter from the SEC"}
 EARNINGS, STANDARD = "earnings", "standard"  # types that are not SEC forms
+try:
+    NEW_YORK = ZoneInfo("America/New_York")
+except ZoneInfoNotFoundError:  # Windows without the tzdata package
+    NEW_YORK = timezone.utc
 MIN_GAP = 0.2  # seconds between requests; the SEC allows 10 a second
 _last_request = 0.0
 
@@ -285,7 +290,7 @@ def read_header(header):
     def day(text):
         return f"{text[:4]}-{text[4:6]}-{text[6:8]}" if text else ""
     return dict(form=found["TYPE"].strip(), filing_date=day(found["FILING-DATE"]),
-                period_end=day(found.get("PERIOD", "")), items="")
+                accepted="", period_end=day(found.get("PERIOD", "")), items="")
 
 
 # ---------------------------------------------------------------- companies
@@ -303,17 +308,27 @@ def find_company(name):
     sys.exit(f"The SEC lists no company with the ticker {name}. Its CIK number also works.")
 
 
+def new_york_time(text):
+    """The SEC's acceptance time, which it lists in UTC, as New York time."""
+    if not text:
+        return ""
+    time_utc = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    return time_utc.astimezone(NEW_YORK).isoformat(timespec="seconds")
+
+
 def list_filings(ticker, cik, since):
     """(company name, the SEC's list of every filing made on or after since)"""
     entries = []
 
     def keep(table):
-        for form, filed, end, items, accession, main in zip(*(table[f] for f in (
-                "form", "filingDate", "reportDate", "items", "accessionNumber",
-                "primaryDocument"))):
+        for form, filed, accepted, end, items, accession, main in zip(*(
+                table[f] for f in ("form", "filingDate", "acceptanceDateTime",
+                                   "reportDate", "items", "accessionNumber",
+                                   "primaryDocument"))):
             if filed >= since:
                 entry = dict(ticker=ticker, cik=str(cik), form=form, filing_date=filed,
-                             period_end=end, items=items, accession_number=accession)
+                             accepted=new_york_time(accepted), period_end=end,
+                             items=items, accession_number=accession)
                 entries.append(dict(entry, url=filing_url(entry) + main))
 
     listing = json.loads(fetch(SUBMISSIONS_URL + f"CIK{int(cik):010d}.json")[0])
@@ -405,11 +420,13 @@ def show_types(filings, new):
                          [f for f in found if role(f)]))
     rows.append((STANDARD, "10-K, 10-Q, earnings, ARS and DEF 14A",
                  [f for f in filings if role(f)]))
-    print(f"  {'TYPE':14}{'FILINGS':>8}{'NEW':>7}{'HELD':>7}  {'LATEST':12}WHAT IT IS")
+    print(f"  {'TYPE':14}{'FILINGS':>8}{'AMENDED':>9}{'NEW':>8}{'HELD':>7}  "
+          f"{'LATEST':12}WHAT IT IS")
     for name, description, found in rows:
         if found:
             print(f"  {name:14}{len(found):8}"
-                  f"{sum(f['accession_number'] in new for f in found):7}"
+                  f"{sum(f['form'].endswith('/A') for f in found):9}"
+                  f"{sum(f['accession_number'] in new for f in found):8}"
                   f"{sum(bool(f['downloaded']) for f in found):7}  "
                   f"{found[-1]['filing_date']:12}{description}".rstrip())
 
@@ -441,6 +458,7 @@ def list_command(coverage, options):
             continue
         for f in reversed(filings):
             print(f"  {f['accession_number']}  {f['form']:10} filed {f['filing_date']}"
+                  + (f"  accepted {f['accepted']}" if f.get("accepted") else "")
                   + (f"  period {f['period_end']}" if f["period_end"] else "")
                   + (f"  items {f['items']}" if f["items"] else "")
                   + ("  held" if f["downloaded"] else "") + f"\n    {f['url']}")
