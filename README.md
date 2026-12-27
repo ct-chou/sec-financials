@@ -56,6 +56,9 @@ round a type with a space in it, such as `"DEF 14A"`. Or ask for single filings 
 python3 download.py get NKE --numbers 0000320187-26-000212
 ```
 
+A request for more than 200 filings you do not have stops before downloading and tells
+you the number. Add `--yes` to go ahead.
+
 **Later, for updates,** run the same two commands. `list` with no company checks every
 company you have listed, and `get` skips whatever you already have.
 
@@ -138,7 +141,8 @@ Read and quote the original, not the text copy. `status` in `output/documents.cs
 python3 -m unittest discover -s tests -t .
 ```
 
-They run offline on the filings in `tests/data`. `tests/answer_key.csv` holds figures
+They run offline on the filings in `tests/data` (12 MB; for new cases add a short extract,
+not a whole filing). `tests/answer_key.csv` holds figures
 copied by hand from Netflix and JPMorgan Chase filings; never edit it to make a test pass.
 [Financial-Data-Pilot.md](Financial-Data-Pilot.md) is the plan for the original pilot,
 which this tool has replaced.

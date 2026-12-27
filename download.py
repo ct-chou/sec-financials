@@ -60,6 +60,7 @@ DESCRIPTIONS = {  # shown by list; a form not named here is shown without one
     "FWP": "marketing of securities sold", "CORRESP": "letter to the SEC",
     "UPLOAD": "letter from the SEC"}
 EARNINGS, STANDARD = "earnings", "standard"  # types that are not SEC forms
+MOST_AT_ONCE = 200  # filings that get downloads without --yes
 try:
     NEW_YORK = ZoneInfo("America/New_York")
 except ZoneInfoNotFoundError:  # Windows without the tzdata package
@@ -491,6 +492,10 @@ def get_command(coverage, options):
             wanted.append(filing)
     if not wanted:
         sys.exit("Nothing to download.")
+    count = sum(not coverage.archive.has(f) for f in wanted)
+    if count > MOST_AT_ONCE and not options.yes:
+        sys.exit(f"That is {count:,} filings to download, more than {MOST_AT_ONCE}. "
+                 "Nothing was downloaded. Ask for less, or add --yes to go ahead.")
     failed = coverage.download(wanted)
     for f in wanted:
         if f not in failed:
@@ -519,6 +524,8 @@ def main():
     get.add_argument("--numbers", nargs="+", default=[], metavar="ACCESSION",
                      help="particular filings, by accession number")
     get.add_argument("--years", type=int, help="only the last so many years")
+    get.add_argument("--yes", action="store_true",
+                     help=f"allow more than {MOST_AT_ONCE} filings at once")
     for command in (listing, get):
         add_data_option(command)
     options = parser.parse_args()

@@ -177,6 +177,17 @@ class Commands(unittest.TestCase):
         self.run_command("get", "NFLX", "--types", "earnings")
         self.assertTrue(lost.exists())
 
+    def test_large_request_needs_yes(self):
+        self.run_command("list", "NFLX")
+        self.sec.asked = []
+        request = ("get", "NFLX", "--types", "standard")
+        with mock.patch.object(d, "MOST_AT_ONCE", len(FILINGS) - 1):
+            self.assertIn("add --yes", self.run_command(*request)[1])
+            self.assertEqual((self.sec.asked, self.held()), ([], set()))
+            self.assertIsNone(self.run_command(*request, "--yes")[1])
+            self.assertEqual(len(self.held()), len(FILINGS))
+            self.assertIsNone(self.run_command(*request)[1])  # those held do not count
+
     def test_requests_that_cannot_be_met(self):
         self.assertIn("lists no company", self.run_command("list", "ZZZZ")[1])
         self.assertIn("Name one", self.run_command("list")[1])
