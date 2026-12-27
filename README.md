@@ -207,8 +207,7 @@ python3 -m unittest discover -s tests -t .
 They run offline on the filings in `tests/data` (12 MB; for new cases add a short extract,
 not a whole filing). `tests/answer_key.csv` holds figures
 copied by hand from Netflix and JPMorgan Chase filings; never edit it to make a test pass.
-[docs/comparison-tool.md](docs/comparison-tool.md) proposes a tool for comparing filings;
-it is not built. [Financial-Data-Pilot.md](Financial-Data-Pilot.md) is the plan for the original pilot,
+[Financial-Data-Pilot.md](Financial-Data-Pilot.md) is the plan for the original pilot,
 which this tool has replaced.
 
 ## Licence and disclaimer
