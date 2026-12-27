@@ -35,6 +35,7 @@ import os
 import re
 import sys
 import time
+import traceback
 import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -122,8 +123,13 @@ def finish(options, command):
     try:
         with messages:
             result, problem = command()
-    except RequestError as error:
+    except (RequestError, OSError) as error:  # OSError: no network, or no such file
         result, problem = None, str(error)
+    except Exception as error:
+        if not options.json:
+            raise
+        traceback.print_exc()
+        result, problem = None, f"unexpected error: {error!r}"
     if options.json:
         print(json.dumps(dict(ok=not problem, problem=problem or None, result=result),
                          indent=1, default=str))
@@ -969,7 +975,11 @@ def main():
     inside.add_argument("ticker", metavar="company")
     inside.add_argument("--numbers", nargs="+", required=True, metavar="ACCESSION",
                         help="filings, by accession number")
-    get = commands.add_parser("get", help="download filings from the list")
+    get = commands.add_parser(
+        "get", help="download filings from the list", description="Download filings, or "
+        "some of their files. Files already held are not downloaded again. Files that "
+        "were removed from the folder are skipped with --types, and downloaded again with "
+        "--numbers.")
     get.add_argument("tickers", nargs="+", metavar="company")
     get.add_argument("--types", nargs="+", default=[], metavar="TYPE", help=types)
     get.add_argument("--numbers", nargs="+", default=[], metavar="ACCESSION",
@@ -977,8 +987,10 @@ def main():
     get.add_argument("--files", nargs="+", default=[], metavar="FILE",
                      help="only these files of one filing, as resources shows them")
     get.add_argument("--group", choices=[DEFAULT, DOCUMENTS, STATEMENTS],
-                     help="which files of each filing: the documents and exhibits, what "
-                          "statements.py uses, or both for a 10-K or 10-Q (default)")
+                     help="which files of each filing. documents: the filing itself and "
+                          "its exhibits. statements: the statement pages, their XBRL data "
+                          "and the filing itself. default, if not given: both for a 10-K "
+                          "or 10-Q, documents for other forms")
     get.add_argument("--years", type=int, help="only the last so many years")
     get.add_argument("--yes", action="store_true",
                      help=f"allow more than {MOST_AT_ONCE} filings at once")

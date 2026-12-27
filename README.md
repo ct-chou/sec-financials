@@ -149,7 +149,9 @@ standard error:
 {"ok": true, "problem": null, "result": []}
 ```
 
-`ok` is false, and the exit code 1, if something failed or is missing. The same can be
+`ok` is false, and the exit code 1, if something failed or is missing; `problem` says what.
+A mistake in the command itself, such as an unknown option, prints no object and exits
+with 2. The same can be
 called from Python: once a company has been listed, `Coverage(folder)` in `download.py`
 has `refresh`, `select`, `resources` and `get`, and the other scripts have `build(folder)`. A request that cannot
 be met raises `RequestError`. An agent needs Python, `SEC_USER_AGENT`, and a network that

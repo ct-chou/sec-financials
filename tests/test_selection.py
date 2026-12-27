@@ -342,6 +342,56 @@ class Selection(unittest.TestCase):
         self.assertTrue(hits)
         self.assertEqual({h["status"] for h in again}, {"removed"})
 
+    def test_any_choice_of_files_is_read_or_said_not_to_be_requested(self):
+        parts = [d.SUMMARY, PAGES[0], MAIN, *DATA_FILES.values()]
+        choices = [[p] for p in parts] + [[p for p in parts if p != left] for left in parts]
+        for chosen in choices + [[d.SUMMARY, PAGES[0]]]:
+            with self.subTest(chosen=chosen):
+                shutil.rmtree(self.data / "raw", ignore_errors=True)
+                shutil.rmtree(self.data / "output", ignore_errors=True)
+                self.assertTrue(self.get("--files", *chosen)["ok"])
+                answer = self.result(statements)
+                self.assertTrue(answer["ok"])
+                if chosen == [d.SUMMARY]:  # only the list of pages: nothing is held
+                    self.assertEqual(answer["result"], [])
+                    continue
+                found, = answer["result"]
+                enough = {*parts} - {MAIN, DATA_FILES["cal"]} <= {*chosen}
+                self.assertEqual(found["result"],
+                                 "extracted" if enough else "not requested")
+
+    def test_older_list_of_added_files_is_taken_over_once(self):
+        self.get("--files", EXHIBIT)
+        raw = self.data / "raw"
+        (raw / "requests.csv").unlink()
+        d.write_csv(raw / "added.csv", ["retrieved_at", "saved_file"], [
+            dict(retrieved_at="2026-01-01", saved_file=f"{FOLDER}/{EXHIBIT}")])
+        for _ in range(2):  # added.csv stays where it is
+            d.Archive(self.data).save()
+            self.assertEqual([r["requested"] for r in d.read_csv(raw / "requests.csv")],
+                             [EXHIBIT])
+
+    def test_form_that_is_not_supported_is_not_an_error(self):
+        letter = next(f for f in FILINGS if f["form"] == "8-K")["accession_number"]
+        self.run_script(d, "get", "NFLX", "--numbers", letter)
+        row = dict(inventory.build(self.data)[0], form="20-F",
+                   statement_pages_not_extracted=5)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertIsNone(inventory.show([row])[1])
+            self.assertTrue(inventory.show([dict(row, form="10-K")])[1])
+
+    def test_errors_are_json_too(self):
+        def no_network(url):
+            print("a message")
+            raise refused(url, 404)
+        self.sec = no_network
+        self.assertIn("404", self.result(d, "list", "NFLX")["problem"])
+        with mock.patch.object(statements, "build", side_effect=KeyError("x")):
+            self.assertIn("KeyError", self.result(statements)["problem"])
+        (self.data / "filings.csv").unlink()
+        for script in (statements, documents, inventory):
+            self.assertIn("filings.csv", self.result(script)["problem"])
+
     def test_result_is_the_only_thing_printed_with_json(self):
         for arguments in (("list", "NFLX"), ("verify",), ("get", "NFLX"),
                           ("get", "NFLX", "--types", "10-K")):

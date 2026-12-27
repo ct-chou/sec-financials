@@ -780,9 +780,11 @@ def extract(info, archive, output):
     write_csv(rows_file, FIELDS, map(plain, rows))
     write_csv(checks_file, CHECK_FIELDS, checks)
     numbers = Counter(r["check_status"] for r in rows if r["row_type"] == "value")
+    problems = numbers["flagged"] + sum(c["status"] in ("flagged", "missing")
+                                        for c in checks)
     return result(
-        "extracted", next(c["detail"] for c in checks if c["check"] == "coverage"),
-        numbers["flagged"] + sum(c["status"] in ("flagged", "missing") for c in checks),
+        "extracted" if rows or problems else "not requested",
+        next(c["detail"] for c in checks if c["check"] == "coverage"), problems,
         numbers={s: numbers[s] for s in ("passed", "flagged", "ambiguous")},
         checks={f"{check} {status}": n for (check, status), n in sorted(Counter(
             (c["check"], c["status"]) for c in checks).items())},

@@ -417,8 +417,8 @@ def show(counts):
               "partly on a statement page that was read")
         if c["note"]:
             print(f"  NOTE: {c['note']}")
-        problems += c["statement_pages_not_extracted"] > \
-            c["statement_pages_not_requested"] or "NOT READ" in c["note"]
+        problems += "NOT READ" in c["note"] or base_form(c["form"]) in PERIODIC and \
+            c["statement_pages_not_extracted"] > c["statement_pages_not_requested"]
     return counts, f"{problems} filings have statement pages that were not extracted " \
         "or could not be read." if problems else None
 
