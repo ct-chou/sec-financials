@@ -4,6 +4,9 @@
     python3 download.py list ABC --types 8-K             each filing of a type
     python3 download.py get ABC XYZ --types 10-K 10-Q    download types from the list
     python3 download.py get ABC --numbers ACCESSION      download particular filings
+    python3 download.py get ABC --numbers ACCESSION --files R3.htm
+                                                         more files of a held filing
+    python3 download.py verify                           check the files for damage
 
 list downloads no filings, and get never downloads one twice.
 Add --data FOLDER to choose where files are kept, or set SEC_DATA_DIR. The default is
@@ -13,6 +16,8 @@ a folder named data here. The only script that uses the network. In that folder:
     filings.csv        every filing they made, downloaded or not
     raw/               original files, as filed
     raw/manifest.csv   each file's link, time and checksum
+    raw/replaced.csv   copies that were damaged or differed, and where they are kept
+    raw/added.csv      files fetched after their filing, with get --files
 """
 import argparse
 import csv
@@ -39,6 +44,9 @@ TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
 COMPANY_FIELDS = ["ticker", "cik", "name", "since", "checked"]
 FILING_FIELDS = ["ticker", "cik", "form", "filing_date", "accepted", "period_end",
                  "items", "accession_number", "downloaded", "url"]
+ADDED_FIELDS = ["retrieved_at", "saved_file"]
+REPLACED_FIELDS = ["replaced_at", "saved_file", "kept_as", "expected_sha256",
+                   "found_sha256", "new_sha256"]
 MANIFEST_FIELDS = ["saved_file", "url", "retrieved_at", "sha256", "saved_sha256"]
 PERIODIC = ("10-K", "10-KT", "10-Q", "10-QT")
 PACKAGE = {**dict.fromkeys(PERIODIC, "periodic report"),
@@ -155,9 +163,51 @@ class Archive:
         return gzip.decompress(data) if entry["saved_file"].endswith(".gz") else data
 
     def has(self, filing):
-        """True if a filing was downloaded and all its files are still there."""
+        """True if a filing was downloaded and all its files are still there. Does not
+        read them; see problems."""
         names = self.folders.get(filing_folder(filing), [])
         return bool(names) and all((self.raw / n).exists() for n in names)
+
+    def problems(self, names):
+        """[(file, "missing" or "damaged")] for manifest files that are not as saved."""
+        found = []
+        for name in names:
+            path, entry = self.raw / name, self.entries[name]
+            if not path.exists():
+                found.append((name, "missing"))
+                continue
+            data = path.read_bytes()
+            good = hashlib.sha256(data).hexdigest() == entry["saved_sha256"]
+            if good and name.endswith(".gz"):
+                good = hashlib.sha256(gzip.decompress(data)).hexdigest() == entry["sha256"]
+            if not good:
+                found.append((name, "damaged"))
+        return found
+
+    def intact(self, filing):
+        """True if a filing was downloaded and every file is as it was saved."""
+        names = self.folders.get(filing_folder(filing), [])
+        found = self.problems(names)
+        for name, problem in found:
+            print(f"  {problem}: {name}")
+        return bool(names) and not found
+
+    def store(self, name, stored):
+        """Write a file. A different copy already there is kept under another name."""
+        path = self.raw / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists() and name in self.entries and path.read_bytes() != stored:
+            now = datetime.now(timezone.utc)
+            kept = f"{name}.replaced-{now:%Y%m%dT%H%M%S%f}"
+            old = hashlib.sha256(path.read_bytes()).hexdigest()
+            os.replace(path, self.raw / kept)
+            log = self.raw / "replaced.csv"
+            write_csv(log, REPLACED_FIELDS, (read_csv(log) if log.exists() else []) + [
+                dict(replaced_at=now.isoformat(timespec="seconds"), saved_file=name,
+                     kept_as=kept, expected_sha256=self.entries[name]["saved_sha256"],
+                     found_sha256=old, new_sha256=hashlib.sha256(stored).hexdigest())])
+            print(f"  the earlier copy of {name} is kept as {kept}")
+        path.write_bytes(stored)
 
     def record(self, folder, rows):
         """Add one filing's files to the manifest, once all of them are saved."""
@@ -238,16 +288,35 @@ def data_files(documents):
     return found
 
 
-def statement_pages(summary):
-    """The reports that FilingSummary.xml (as bytes) lists as financial statements."""
+def report_pages(summary):
+    """Every report that FilingSummary.xml (as bytes) lists, in order."""
     return [{child.tag: child.text or "" for child in report}
-            for report in ET.fromstring(summary).iter("Report")
-            if report.findtext("MenuCategory") == "Statements"]
+            for report in ET.fromstring(summary).iter("Report")]
 
 
-def download_filing(archive, filing):
+def page_selection(report):
+    """(whether a report is collected as a financial statement, the reason).
+    The SEC's page says what a report is in two places, which can disagree: its menu
+    category, and the type in its long name, "1001 - Statement - Balance Sheets"."""
+    category = report.get("MenuCategory", "")
+    kind = re.match(r"\S+ - (\w+) - ", report.get("LongName", ""))
+    kind = kind[1] if kind else ""
+    labels = f'menu category "{category}", type "{kind}"'
+    if not report.get("HtmlFileName"):
+        return False, f"the SEC lists no page for this entry ({labels})"
+    if category == "Statements" or kind == "Statement":
+        return True, f"a statement by {labels}"
+    return False, f"not a statement by {labels}"
+
+
+def statement_pages(summary):
+    """The reports in FilingSummary.xml (as bytes) that are financial statements."""
+    return [r for r in report_pages(summary) if page_selection(r)[0]]
+
+
+def download_filing(archive, filing, only=()):
     """Save a filing's documents and, for a 10-K or 10-Q, its statement pages and the
-    XBRL data behind them. Large data files are gzipped."""
+    XBRL data behind them. Large data files are gzipped. Or save only the files named."""
     folder, rows = filing_folder(filing), []
 
     def save(name, compress=False):
@@ -255,14 +324,23 @@ def download_filing(archive, filing):
         original, retrieved = fetch(url)
         stored = gzip.compress(original, mtime=0) if compress else original
         saved = f"{folder}/{name}" + (".gz" if compress else "")
-        path = archive.raw / saved
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(stored)
+        archive.store(saved, stored)
         rows.append(dict(saved_file=saved, url=url, retrieved_at=retrieved,
                          sha256=hashlib.sha256(original).hexdigest(),
                          saved_sha256=hashlib.sha256(stored).hexdigest()))
         return original
 
+    if only:
+        data = data_files(filing_documents(archive.read(
+            f"{folder}/{header_name(filing)}"))).values()
+        for name in only:
+            save(name, compress=name in data)
+        new = [r for r in rows if r["saved_file"] not in archive.entries]
+        archive.record(folder, rows)
+        log = archive.raw / "added.csv"
+        write_csv(log, ADDED_FIELDS, (read_csv(log) if log.exists() else []) + [
+            {k: r[k] for k in ADDED_FIELDS} for r in new])
+        return len(rows)
     header = save(header_name(filing))
     if "form" not in filing:  # one that is not in the SEC's list we hold
         filing.update(read_header(header))
@@ -373,9 +451,8 @@ class Coverage:
         self.save()
         return new
 
-    def download(self, filings):
-        """Download those not already held; return the ones that failed."""
-        wanted = [f for f in filings if not self.archive.has(f)]
+    def download(self, filings, wanted):
+        """Download the wanted ones of these filings; return the ones that failed."""
         print(f"{len(filings) - len(wanted)} already downloaded, {len(wanted)} to download")
         failed = []
         for i, f in enumerate(wanted, 1):
@@ -473,6 +550,8 @@ def get_command(coverage, options):
     for ticker in tickers:
         if ticker not in coverage.companies:
             sys.exit(f"{ticker} has not been listed yet; use list first.")
+    if options.files and (options.types or len(options.numbers) != 1):
+        sys.exit("Use --files with one filing, given by --numbers.")
     if options.numbers and len(tickers) > 1:
         sys.exit("Use --numbers with one company at a time.")
     wanted, since = [], years_ago(options.years) if options.years else ""
@@ -490,13 +569,16 @@ def get_command(coverage, options):
             sys.exit(f"{number} is a {filing['ticker']} filing.")
         if filing not in wanted:
             wanted.append(filing)
+    if options.files:
+        return get_files(coverage, wanted, options.files)
     if not wanted:
         sys.exit("Nothing to download.")
-    count = sum(not coverage.archive.has(f) for f in wanted)
+    needed = [f for f in wanted if not coverage.archive.intact(f)]
+    count = len(needed)
     if count > MOST_AT_ONCE and not options.yes:
         sys.exit(f"That is {count:,} filings to download, more than {MOST_AT_ONCE}. "
                  "Nothing was downloaded. Ask for less, or add --yes to go ahead.")
-    failed = coverage.download(wanted)
+    failed = coverage.download(wanted, needed)
     for f in wanted:
         if f not in failed:
             f.setdefault("url", filing_url(f))
@@ -505,6 +587,39 @@ def get_command(coverage, options):
     if failed:
         sys.exit(f"{len(failed)} filings were not downloaded; run the command again.")
     print(f"Files are in {coverage.archive.raw}")
+
+
+def get_files(coverage, wanted, names):
+    """Fetch particular files of a filing already held, and nothing else."""
+    archive, filing = coverage.archive, wanted[0]
+    if not archive.has(filing):
+        sys.exit("Download the filing itself first.")
+    folder = filing_folder(filing)
+    listed = {n for _, n, _ in filing_documents(archive.read(
+        f"{folder}/{header_name(filing)}"))} | {header_name(filing)}
+    if unknown := [n for n in names if n not in listed]:
+        sys.exit(f"The filing has no file named {', '.join(unknown)}.")
+    needed = [n for n in dict.fromkeys(names) if not archive.find(f"{folder}/{n}")
+              or archive.problems([archive.find(f"{folder}/{n}")["saved_file"]])]
+    try:
+        count = download_filing(archive, filing, needed) if needed else 0
+    except (OSError, ValueError) as error:
+        sys.exit(f"Not downloaded: {error}")
+    print(f"{len(names) - count} already downloaded, {count} downloaded to "
+          f"{archive.raw / folder}")
+
+
+def verify_command(coverage, options):
+    """Check every saved file against the manifest. Changes nothing."""
+    archive = coverage.archive
+    names = sorted(archive.entries)
+    found = archive.problems(names)
+    for name, problem in found:
+        print(f"{problem}: {name}")
+    print(f"{len(names)} files in the manifest, {len(names) - len(found)} as they were "
+          f"saved, {len(found)} damaged or missing")
+    if found:
+        sys.exit("Run get again for these filings. Damaged copies are kept aside.")
 
 
 def main():
@@ -523,14 +638,17 @@ def main():
     get.add_argument("--types", nargs="+", default=[], metavar="TYPE", help=types)
     get.add_argument("--numbers", nargs="+", default=[], metavar="ACCESSION",
                      help="particular filings, by accession number")
+    get.add_argument("--files", nargs="+", default=[], metavar="FILE",
+                     help="only these files of one filing already held, such as R3.htm")
     get.add_argument("--years", type=int, help="only the last so many years")
     get.add_argument("--yes", action="store_true",
                      help=f"allow more than {MOST_AT_ONCE} filings at once")
-    for command in (listing, get):
+    verify = commands.add_parser("verify", help="check saved files for damage")
+    for command in (listing, get, verify):
         add_data_option(command)
     options = parser.parse_args()
-    run = list_command if options.command == "list" else get_command
-    run(Coverage(options.data), options)
+    run = dict(list=list_command, get=get_command, verify=verify_command)
+    run[options.command](Coverage(options.data), options)
 
 
 if __name__ == "__main__":

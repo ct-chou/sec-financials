@@ -188,6 +188,48 @@ class Commands(unittest.TestCase):
             self.assertEqual(len(self.held()), len(FILINGS))
             self.assertIsNone(self.run_command(*request)[1])  # those held do not count
 
+    def test_damaged_file_is_reported_kept_and_replaced(self):
+        self.run_command("list", "NFLX")
+        self.run_command("get", "NFLX", "--types", "earnings")
+        self.assertIsNone(self.run_command("verify")[1])
+        path = next(self.data.glob("raw/NFLX/*/ex991*"))
+        original = path.read_bytes()
+        path.write_bytes(b"damaged")
+        printed, stopped = self.run_command("verify")
+        self.assertIn(f"damaged: NFLX/{path.parent.name}/{path.name}", printed)
+        self.assertTrue(stopped)
+        self.assertEqual(path.read_bytes(), b"damaged")  # verify changes nothing
+        self.assertIn("damaged", self.run_command("get", "NFLX", "--types", "earnings")[0])
+        self.assertEqual(path.read_bytes(), original)
+        row, = d.read_csv(self.data / "raw/replaced.csv")
+        self.assertEqual((self.data / "raw" / row["kept_as"]).read_bytes(), b"damaged")
+        self.assertEqual(row["expected_sha256"], row["new_sha256"])
+        self.assertNotIn(row["kept_as"], d.Archive(self.data).entries)
+        self.assertIsNone(self.run_command("verify")[1])
+
+    def test_one_more_file_is_fetched_without_the_rest(self):
+        annual = next(f for f in FILINGS if f["form"] == "10-K")
+        number = annual["accession_number"]
+        self.run_command("list", "NFLX")
+        request = ("get", "NFLX", "--numbers", number, "--files", "R3.htm")
+        self.assertIn("filing itself first", self.run_command(*request)[1])
+        self.run_command("get", "NFLX", "--numbers", number)
+        path = self.data / "raw/NFLX" / number / "R3.htm"
+        archive = d.Archive(self.data)
+        path.unlink()
+        del archive.entries[f"NFLX/{number}/R3.htm"]
+        d.write_csv(self.data / "raw/manifest.csv", d.MANIFEST_FIELDS,
+                    archive.entries.values())
+        self.sec.asked = []
+        self.assertIsNone(self.run_command(*request)[1])
+        self.assertTrue(path.exists())
+        self.assertEqual([u.rsplit("/", 1)[1] for u in self.sec.asked], ["R3.htm"])
+        self.assertEqual([r["saved_file"] for r in d.read_csv(self.data / "raw/added.csv")],
+                         [f"NFLX/{number}/R3.htm"])
+        self.run_command(*request)
+        self.assertEqual(len(self.sec.asked), 1)
+        self.assertIn("no file named", self.run_command(*request[:-1], "R999.htm")[1])
+
     def test_requests_that_cannot_be_met(self):
         self.assertIn("lists no company", self.run_command("list", "ZZZZ")[1])
         self.assertIn("Name one", self.run_command("list")[1])
@@ -225,6 +267,20 @@ class Package(unittest.TestCase):
                 ("ARS", "", "annual report"), ("DEF 14A", "", "proxy statement"),
                 ("424B2", "", "")):
             self.assertEqual(d.role(dict(form=form, items=items)), expected, form)
+
+
+class StatementPages(unittest.TestCase):
+    def test_either_label_of_the_sec_is_enough(self):
+        for category, name, page, expected in (
+                ("Statements", "1 - Statement - A", "R2.htm", True),
+                ("Uncategorized", "1 - Statement - A", "R2.htm", True),
+                ("Statements", "A", "R2.htm", True), ("", "1 - Statement - A", "", False),
+                ("Notes", "1 - Disclosure - Statement - A", "R2.htm", False),
+                ("Uncategorized", "Statement of operations", "R2.htm", False)):
+            selected, reason = d.page_selection(dict(
+                MenuCategory=category, LongName=name, HtmlFileName=page))
+            self.assertEqual(selected, expected, (category, name))
+            self.assertIn(f'"{category}"', reason)
 
 
 class Requests(unittest.TestCase):

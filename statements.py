@@ -27,7 +27,7 @@ from html.parser import HTMLParser
 
 from download import (PERIODIC, Archive, add_data_option, base_form, data_files,
                       filing_documents, filing_folder, header_name, read_csv,
-                      statement_pages, write_csv)
+                      report_pages, statement_pages, write_csv)
 
 FIELDS = ["ticker", "cik", "accession_number", "form", "filing_date",
           "statement", "page", "row", "column", "row_type", "level", "section",
@@ -140,10 +140,11 @@ class Filing:
             if value not in found[field]:
                 raise ValueError(f"{filing['accession_number']}: {field} is "
                                  f"{' '.join(found[field])}, filings.csv has {value}")
-        self.pages = []
+        self.pages, self.reports = [], []
         if not archive.find(f"{filing_folder(filing)}/FilingSummary.xml"):
             return
-        self.pages = statement_pages(self.read("FilingSummary.xml"))
+        summary = self.read("FilingSummary.xml")
+        self.reports, self.pages = report_pages(summary), statement_pages(summary)
         if not self.pages:
             return
         documents = filing_documents(header)
@@ -184,7 +185,11 @@ class Filing:
             names = [clean(m.text).split(":")[-1] for m in u.iter(XBRLI + "measure")]
             units[u.get("id")] = "/".join(names).replace("USD/shares", "USD/share")
         self.facts = defaultdict(lambda: defaultdict(set))
+        self.texts = set()  # tags filed as text, not as a number with a unit
         for f in root:
+            if f.get("contextRef") and not f.get("unitRef"):
+                uri, name = f.tag[1:].split("}")
+                self.texts.add(f"{prefixes[uri]}_{name}")
             if f.get("unitRef") and f.get(XSI_NIL) != "true":
                 try:
                     value = Decimal(f.text)
@@ -475,6 +480,11 @@ class PageReader:
             for i, cell in filled:
                 result = dict(line, row_type="value", column=i + 1,
                               displayed=cell["text"], check_status="passed")
+                if first["tag"] in self.filing.texts and \
+                        parse_number(cell["text"]) is None:
+                    output.append(dict(result, row_type="text", check_status="",
+                                       note="filed as text, not as a number"))
+                    continue
                 if len(cells) != len(self.columns):
                     problems = ["cells do not line up with the column headings"]
                 else:
@@ -512,6 +522,9 @@ class PageReader:
 def printed_value(attrs, text):
     """The number an inline tag stands for, or None if its text is unreadable."""
     if attrs.get("format", "").endswith(("fixed-zero", "zerodash", "numdash")):
+        return Decimal(0)
+    if attrs.get("format", "").endswith("numwordsen") and \
+            text.lower() in ("no", "none", "zero"):  # the filing says it is a number word
         return Decimal(0)
     try:
         value = Decimal(text.replace(",", "")) * Decimal(10) ** int(attrs.get("scale") or 0)
@@ -646,8 +659,15 @@ def process(filing):
     rows, checks, readers = [], [], []
     if not filing.pages:
         checks.append(("page", "", "flagged", "the filing lists no statement pages"))
+    accession = filing.info["accession_number"]
     for report in filing.pages:
         name, page = clean(report["ShortName"]), report["HtmlFileName"]
+        if not filing.archive.find(f"{filing_folder(filing.info)}/{page}"):
+            checks.append(("page", name, "missing",
+                           f"{page} is a statement but was not downloaded, so nothing "
+                           f"on it was read; use download.py get {filing.info['ticker']} "
+                           f"--numbers {accession} --files {page}"))
+            continue
         try:
             reader = PageReader(filing, report)
             page_rows = reader.read()
@@ -662,8 +682,11 @@ def process(filing):
                        f"{page}: {counts['passed']} numbers match the filed data, "
                        f"{counts['flagged']} flagged, {counts['ambiguous']} ambiguous"))
     checks += check_printed(filing, readers) + check_sums(filing, readers)
-    return rows, [dict(zip(CHECK_FIELDS, (filing.info["accession_number"], *c)))
-                  for c in checks]
+    checks.append(("coverage", "", "information",
+                   f"{len(readers)} of {len(filing.pages)} statement pages read; "
+                   f"{len(filing.reports) - len(filing.pages)} other entries in the SEC's "
+                   "list were not examined; see inventory.py"))
+    return rows, [dict(zip(CHECK_FIELDS, (accession, *c))) for c in checks]
 
 
 def plain(row):
@@ -679,10 +702,12 @@ def main():
     options = parser.parse_args()
     archive = Archive(options.data)
     wanted = {t.upper() for t in options.tickers}
-    flagged = 0
+    flagged, unread = 0, Counter()
     for info in read_csv(options.data / "filings.csv"):
-        if base_form(info["form"]) not in PERIODIC or not info["downloaded"] or \
-                wanted and info["ticker"] not in wanted:
+        if not info["downloaded"] or wanted and info["ticker"] not in wanted:
+            continue
+        if base_form(info["form"]) not in PERIODIC:
+            unread[info["form"]] += 1
             continue
         name = f"{info['ticker']} {info['form']} {info['period_end']}"
         try:
@@ -705,7 +730,15 @@ def main():
               f"{numbers['ambiguous']} ambiguous")
         print("  " + ", ".join(f"{check} {status}: {n}" for (check, status), n
                                in sorted(results.items())))
-        flagged += numbers["flagged"] + sum(c["status"] == "flagged" for c in checks)
+        print("  " + next(c["detail"] for c in checks if c["check"] == "coverage"))
+        for c in checks:
+            if c["status"] == "missing":
+                print(f"  MISSING: {c['statement']}: {c['detail']}")
+        flagged += numbers["flagged"] + sum(c["status"] in ("flagged", "missing")
+                                            for c in checks)
+    if unread:
+        print("Not read, because statements are extracted only from 10-K and 10-Q: "
+              + ", ".join(f"{n} {form}" for form, n in sorted(unread.items())))
     sys.exit(1 if flagged else 0)
 
 
