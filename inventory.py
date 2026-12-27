@@ -13,25 +13,27 @@ rendered pages (FilingSummary.xml), and every table found in the HTML documents.
 disclosure can appear as both a rendered page and a table; both are listed.
 """
 import argparse
-import sys
 import xml.etree.ElementTree as ET
 from collections import Counter, defaultdict
 
-from documents import MARKER, TextParser, clean, section_titles
-from download import (PERIODIC, Archive, add_data_option, base_form, data_files,
-                      filing_documents, filing_folder, filing_url, header_name,
+from documents import MARKER, TextParser, section_titles
+from download import (DEFAULT, DOCUMENTS, PERIODIC, STATEMENTS, SUMMARY, Archive,
+                      add_data_option, base_form, data_files, filing_documents,
+                      filing_folder, filing_url, finish, get_hint, header_name,
                       is_readable, page_selection, read_csv, report_pages, write_csv)
 from statements import Filing
 
 ITEM_FIELDS = ["item_id", "ticker", "accession_number", "form", "period_end", "item",
                "parent", "location", "page", "label", "category", "detail", "url",
-               "saved_file", "retrieved_at", "retrieval", "inspection", "tables_inside",
+               "saved_file", "retrieved_at", "sha256", "retrieval", "inspection",
+               "tables_inside",
                "rows", "cells", "numbers", "tagged_numbers", "extraction", "extracted",
                "not_extracted", "reason", "related", "output"]
 COUNT_FIELDS = ["ticker", "accession_number", "form", "period_end", "documents",
                 "documents_saved", "documents_contents_unknown", "summary_entries",
                 "statement_pages", "statement_pages_extracted",
                 "statement_pages_partial", "statement_pages_not_extracted",
+                "statement_pages_not_requested",
                 "other_entries_excluded", "entries_without_page", "tables_found",
                 "tables_on_a_page_fully", "tables_on_a_page_partly", "note"]
 UNKNOWN = "unknown"
@@ -90,7 +92,8 @@ class Outputs:
                       for r in (read_csv(path) if path.exists() else [])}
 
     def statements(self, filing):
-        """({page: its value rows}, {page: why it was not read}) or None if not run."""
+        """({page: its value rows}, {page: why it was not read}, why nothing was read)
+        or None if statements.py was not run."""
         base = self.folder / "statements" / filing_folder(filing)
         rows, checks = (base.with_name(base.name + end) for end in (".csv", "_checks.csv"))
         if not checks.exists():
@@ -98,9 +101,11 @@ class Outputs:
         pages = defaultdict(list)
         for r in read_csv(rows):
             pages[r["page"]].append(r)
-        failed = {c["detail"].split()[0]: c["detail"] for c in read_csv(checks)
+        checks = read_csv(checks)
+        failed = {c["detail"].split()[0]: c["detail"] for c in checks
                   if c["check"] == "page" and " not read: " in c["detail"]}
-        return pages, failed
+        return pages, failed, next((c["detail"] for c in checks if c["detail"].startswith(
+            "not extracted without ")), "")
 
 
 def number_list(rows, limit=12):
@@ -113,9 +118,6 @@ class Inventory:
     def __init__(self, filing, archive, outputs):
         self.filing, self.archive, self.outputs = filing, archive, outputs
         self.folder, self.rows = filing_folder(filing), []
-        log = archive.raw / "added.csv"
-        self.added = {r["saved_file"]: r["retrieved_at"]
-                      for r in (read_csv(log) if log.exists() else [])}
         self.notes = []
 
     def read(self, name):
@@ -127,14 +129,14 @@ class Inventory:
         row = dict.fromkeys(ITEM_FIELDS, "")
         row.update({k: self.filing[k] for k in ("ticker", "accession_number", "form",
                                                 "period_end")})
-        row.update(item_id=f"{accession}/{key}", item=item, retrieval="no page")
+        row.update(item_id=f"{accession}/{key}", item=item, retrieval="unavailable")
         if name:
             entry = self.archive.find(f"{self.folder}/{name}")
             row.update(location=name, url=filing_url(self.filing) + name,
-                       retrieval="saved" if entry else "not downloaded")
+                       retrieval=self.archive.status(self.filing, name)[0])
             if entry:
                 row.update(saved_file=f"raw/{entry['saved_file']}",
-                           retrieved_at=entry["retrieved_at"])
+                           retrieved_at=entry["retrieved_at"], sha256=entry["sha256"])
         row.update(values)
         self.rows.append(row)
         return row
@@ -152,13 +154,13 @@ class Inventory:
 
     def read_summary(self, documents):
         """The entries of FilingSummary.xml; a note if there are none to read."""
-        name = "FilingSummary.xml"
+        name = SUMMARY
         if name not in {n for _, n, _ in documents}:
             self.notes.append("the filing has no FilingSummary.xml, so the SEC's own "
                               "list of pages does not exist")
-        elif not self.archive.find(f"{self.folder}/{name}"):
-            self.notes.append(f"{name} was not downloaded, so the SEC's own list of "
-                              "pages is not shown")
+        elif not self.archive.held(f"{self.folder}/{name}"):
+            self.notes.append(f"{name} is not here, so the SEC's own list of pages is "
+                              f"not shown; use {get_hint(self.filing, [name])}")
         else:
             try:
                 return report_pages(self.read(name))
@@ -188,21 +190,26 @@ class Inventory:
             self.add_contents(row, name)
         elif name in data_files(documents).values():
             row.update(tables_inside="not applicable", inspection=(
-                "read as data" if row["saved_file"] else "not inspected"),
+                "read as data" if row["retrieval"] == "held" else "not inspected"),
                 reason="XBRL data that numbers are checked against")
         elif kind == "GRAPHIC":
             row.update(inspection="not inspected",
                        reason="an image: linked, not downloaded or read")
-        elif row["saved_file"]:
+        elif row["retrieval"] == "held":
             row.update(inspection="read as data", tables_inside="not applicable")
         else:
             row.update(inspection="not inspected",
-                       reason=f'documents of type "{kind}" are not downloaded')
+                       reason=f'type "{kind}" is downloaded only if named')
 
     def add_contents(self, row, name):
         """Say what became of a readable document, and list the tables in it."""
-        if not row["saved_file"]:
-            row.update(inspection="not inspected", reason="not downloaded")
+        if row["retrieval"] in ("available", "failed"):
+            asked = self.archive.was_requested(self.filing, name, DEFAULT, DOCUMENTS,
+                                               STATEMENTS)
+            row.update(inspection="not inspected", reason="not downloaded" if asked
+                       else f"not requested; use {get_hint(self.filing, [name])}")
+            if row["retrieval"] == "failed":
+                row["reason"] = self.archive.status(self.filing, name)[1]
             return
         text = self.outputs.texts.get((self.filing["accession_number"], name))
         if text is None:
@@ -212,6 +219,10 @@ class Inventory:
                        reason=text["note"])
         else:
             row.update(extraction="none", reason=text["note"])
+        if row["retrieval"] == "removed":
+            row.update(inspection="not inspected",
+                       reason="the original was removed since it was downloaded")
+            return
         try:
             data = self.read(name)
         except (OSError, ValueError) as error:
@@ -287,22 +298,25 @@ class Inventory:
             row["reason"] += "; only statement pages are extracted"
         elif base_form(self.filing["form"]) not in PERIODIC:
             row["reason"] += "; statements are extracted only from 10-K and 10-Q"
-        elif not row["saved_file"]:
-            row["reason"] += (f"; to fetch it: download.py get {self.filing['ticker']} "
-                              f"--numbers {self.filing['accession_number']} "
-                              f"--files {page}")
+        elif self.collected and page in self.collected[0]:
+            self.add_result(row, self.collected[0][page])
+        elif row["retrieval"] != "held":
+            asked = self.archive.was_requested(self.filing, page, DEFAULT, STATEMENTS)
+            row["_unasked"] = not asked
+            row["reason"] += (("" if asked else "; not requested") + "; to fetch it: "
+                              + get_hint(self.filing, [page]))
         elif self.collected is None:
             row["extraction"] = "statements.py not run"
         elif page in self.collected[1]:
             row.update(inspection="failed", reason=self.collected[1][page])
-        elif page not in self.collected[0]:
-            row["reason"] += "; downloaded since statements.py was last run"
+        elif self.collected[2]:
+            row["reason"] += f"; {self.collected[2]}"
+            row["_unasked"] = not self.archive.was_requested(self.filing, "", DEFAULT,
+                                                             STATEMENTS)
         else:
-            self.add_result(row, self.collected[0][page])
-        entry = self.archive.find(f"{self.folder}/{page}")
-        if entry and entry["saved_file"] in self.added:
-            row["reason"] += ("; not in the first download of this filing, fetched on "
-                              f"{self.added[entry['saved_file']]}")
+            row["reason"] += "; downloaded since statements.py was last run"
+        if row["saved_file"] and page in self.archive.requested(self.filing):
+            row["reason"] += f"; requested by name, downloaded {row['retrieved_at']}"
 
     def add_result(self, row, rows):
         values = [r for r in rows if r["row_type"] == "value"]
@@ -334,7 +348,7 @@ class Inventory:
             {k: self.filing[k] for k in ("ticker", "accession_number", "form",
                                          "period_end")},
             documents=count("document"),
-            documents_saved=count("document", retrieval="saved"),
+            documents_saved=count("document", retrieval="held"),
             documents_contents_unknown=sum(
                 r["item"] == "document" and (r["tables_inside"] == UNKNOWN
                                              or "images" in str(r["tables_inside"]))
@@ -344,6 +358,7 @@ class Inventory:
             statement_pages_partial=results["partial"],
             statement_pages_not_extracted=len(wanted) - results["extracted"]
             - results["partial"],
+            statement_pages_not_requested=sum(bool(r.get("_unasked")) for r in wanted),
             other_entries_excluded=len(entries) - len(wanted) - without,
             entries_without_page=without, tables_found=count("table"),
             tables_on_a_page_fully=tables["fully"],
@@ -355,7 +370,7 @@ def build(data, tickers=(), output=None):
     archive, output = Archive(data), output or data / "output"
     outputs, counts = Outputs(output), []
     for filing in read_csv(data / "filings.csv"):
-        if not filing["downloaded"] or tickers and filing["ticker"] not in tickers:
+        if tickers and filing["ticker"] not in tickers or not archive.state(filing):
             continue
         inventory = Inventory(filing, archive, outputs)
         try:
@@ -378,7 +393,11 @@ def main():
     parser.add_argument("tickers", nargs="*", metavar="ticker", help="default: all")
     add_data_option(parser)
     options = parser.parse_args()
-    counts = build(options.data, {t.upper() for t in options.tickers})
+    finish(options, lambda: show(build(options.data,
+                                       {t.upper() for t in options.tickers})))
+
+
+def show(counts):
     problems = 0
     for c in counts:
         print(f"{c['ticker']} {c['form']} {c['period_end']} {c['accession_number']}")
@@ -389,7 +408,8 @@ def main():
                   f"{c['statement_pages']} statement pages "
                   f"({c['statement_pages_extracted']} extracted, "
                   f"{c['statement_pages_partial']} partial, "
-                  f"{c['statement_pages_not_extracted']} not extracted), "
+                  f"{c['statement_pages_not_extracted']} not extracted, "
+                  f"{c['statement_pages_not_requested']} of them not requested), "
                   f"{c['other_entries_excluded']} other pages not extracted, "
                   f"{c['entries_without_page']} without a page")
         print(f"  {c['tables_found']} tables found in the documents: numbers of "
@@ -397,10 +417,10 @@ def main():
               "partly on a statement page that was read")
         if c["note"]:
             print(f"  NOTE: {c['note']}")
-        problems += c["statement_pages_not_extracted"] > 0 or "NOT READ" in c["note"]
-    if problems:
-        sys.exit(f"{problems} filings have statement pages that were not extracted or "
-                 "could not be read.")
+        problems += "NOT READ" in c["note"] or base_form(c["form"]) in PERIODIC and \
+            c["statement_pages_not_extracted"] > c["statement_pages_not_requested"]
+    return counts, f"{problems} filings have statement pages that were not extracted " \
+        "or could not be read." if problems else None
 
 
 if __name__ == "__main__":

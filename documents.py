@@ -13,13 +13,14 @@ import argparse
 import re
 import shutil
 import subprocess
-import sys
 import unicodedata
 from collections import Counter
 from html.parser import HTMLParser
 
-from download import (Archive, add_data_option, filing_documents, filing_folder,
-                      filing_url, header_name, is_readable, read_csv, role, write_csv)
+from download import (DEFAULT, DOCUMENTS, STATEMENTS, Archive, RequestError,
+                      add_data_option, filing_documents, filing_folder, filing_url,
+                      finish, get_hint, header_name, is_readable, read_csv, role,
+                      write_csv)
 
 DOCUMENT_FIELDS = ["ticker", "form", "role", "filing_date", "period_end",
                    "accession_number", "document", "description", "file", "status",
@@ -218,10 +219,31 @@ def read_lines(name, data):
     return html_lines(text)
 
 
-def convert(filing, archive, output):
-    """Write one filing's text copies; return its rows for documents.csv."""
-    folder = filing_folder(filing)
-    header = archive.read(f"{folder}/{header_name(filing)}")
+def mark_removed(row, earlier):
+    """A document that was removed since it was downloaded. Its text copy stays."""
+    kept = {k: earlier[k] for k in ("characters", "pages", "text_file", "saved_original",
+                                    "sha256")} if earlier else {}
+    note = "the original was removed since it was downloaded"
+    old = earlier["note"].removeprefix(note).removeprefix("; ") if earlier else ""
+    row.update(kept, status="removed", note=note + (f"; {old}" if old else ""))
+    return row
+
+
+def convert(filing, archive, output, earlier=None):
+    """Write one filing's text copies; return its rows for documents.csv. earlier is
+    {file: its row} from the last run."""
+    folder, earlier = filing_folder(filing), earlier or {}
+    try:
+        header = archive.read(f"{folder}/{header_name(filing)}")
+    except (OSError, ValueError) as error:
+        if archive.status(filing, header_name(filing))[0] == "removed" and earlier:
+            return [mark_removed(dict(r), r) if archive.status(filing, name)[0]
+                    == "removed" else r for name, r in earlier.items()]
+        row = dict.fromkeys(DOCUMENT_FIELDS, "")
+        row.update({k: filing[k] for k in ("ticker", "form", "filing_date", "period_end",
+                                           "accession_number")})
+        return [dict(row, status="missing", note=f"no document was read: {error}; use "
+                     + get_hint(filing, [header_name(filing)]))]
     rows = []
     for kind, name, description in filing_documents(header):
         if not is_readable(filing, kind) and kind != "GRAPHIC":
@@ -237,12 +259,25 @@ def convert(filing, archive, output):
             row["note"] = "image; not saved"
             continue
         entry = archive.find(f"{folder}/{name}")
-        if entry is None:
-            row.update(status="missing", note="not downloaded")
+        state, reason = archive.status(filing, name)
+        if state == "removed":
+            mark_removed(row, earlier.get(name))
+            continue
+        if state != "held":
+            groups = [DEFAULT, DOCUMENTS] + [STATEMENTS] * (kind == filing["form"])
+            row.update(status="missing", note=reason or "not downloaded") if \
+                archive.was_requested(filing, name, *groups) else \
+                row.update(status="not requested", note="use "
+                           + get_hint(filing, [name]))
             continue
         row.update(status="saved", saved_original=f"raw/{entry['saved_file']}",
                    sha256=entry["sha256"])
-        lines = read_lines(name, archive.read(f"{folder}/{name}"))
+        try:
+            lines = read_lines(name, archive.read(f"{folder}/{name}"))
+        except (OSError, ValueError) as error:
+            row.update(status="damaged", note=f"{error}; use "
+                       + get_hint(filing, [name]))
+            continue
         if lines is None:
             row.update(status="no text", note="install pdftotext (poppler-utils)")
             continue
@@ -274,10 +309,15 @@ def convert(filing, archive, output):
 def build(data, output=None):
     """Convert every downloaded filing; return the rows of documents.csv."""
     archive, output = Archive(data), output or data / "output"
-    rows = []
+    rows, earlier = [], {}
+    if (output / "documents.csv").exists():
+        for r in read_csv(output / "documents.csv"):
+            if r["file"]:
+                earlier.setdefault(r["accession_number"], {})[r["file"]] = r
     for filing in read_csv(data / "filings.csv"):
-        if filing["downloaded"]:
-            rows += convert(filing, archive, output)
+        before = earlier.get(filing["accession_number"])
+        if archive.state(filing) or before:
+            rows += convert(filing, archive, output, before)
     write_csv(output / "documents.csv", DOCUMENT_FIELDS, rows)
     return rows
 
@@ -313,7 +353,16 @@ def find(output, phrase, ticker=""):
 def unsearchable(output, ticker=""):
     """Documents that a search can miss words in."""
     return [r for r in read_csv(output / "documents.csv")
-            if r["status"] in ("garbled", "images only", "no text")
+            if (r["status"] in ("garbled", "images only", "no text", "damaged")
+                or r["status"] == "removed" and (
+                    not r["text_file"] or "cannot be searched" in r["note"]))
+            and ticker.upper() in ("", r["ticker"])]
+
+
+def not_held(output, ticker=""):
+    """Documents that are not searched because they were never downloaded."""
+    return [r for r in read_csv(output / "documents.csv")
+            if r["status"] in ("missing", "not requested")
             and ticker.upper() in ("", r["ticker"])]
 
 
@@ -326,9 +375,12 @@ def main():
     add_data_option(parser)
     options = parser.parse_intermixed_args()
     output = options.data / "output"
-    if options.command == "find":
+
+    def search():
         if not options.words:
-            parser.error("give the words to find")
+            raise RequestError("Give the words to find.")
+        if not (output / "documents.csv").exists():
+            raise RequestError("There are no text copies yet; run documents.py first.")
         hits = find(output, " ".join(options.words), options.ticker)
         for h in hits:
             if h["status"] == "garbled":
@@ -339,14 +391,29 @@ def main():
             print(f"  {h['text'][:300]}{'...' if len(h['text']) > 300 else ''}")
             print(f"  {h['text_file']}:{h['line']}\n  {h['link']}\n")
         print(f"{len(hits)} found")
-        for r in unsearchable(output, options.ticker):
+        unread = unsearchable(output, options.ticker)
+        for r in unread:
             print(f"Not reliably searched: {r['ticker']} {r['form']} "
                   f"{r['document']} filed {r['filing_date']} ({r['note']})\n  {r['url']}")
-        return
-    counts = Counter(r["status"] for r in build(options.data))
-    print(f"{sum(counts.values())} documents: " + ", ".join(
-        f"{n} {status}" for status, n in sorted(counts.items())))
-    sys.exit(1 if counts["missing"] or counts["no text"] else 0)
+        absent = not_held(output, options.ticker)
+        for (ticker, form, filed), count in Counter(
+                (r["ticker"], r["form"], r["filing_date"]) for r in absent).items():
+            print(f"Not searched: {count} documents of {ticker} {form} filed {filed}, "
+                  "which are not downloaded")
+        return dict(found=hits, not_reliably_searched=unread, not_searched=absent), None
+
+    def convert_all():
+        rows = build(options.data)
+        counts = Counter(r["status"] for r in rows)
+        print(f"{sum(counts.values())} documents: " + ", ".join(
+            f"{n} {status}" for status, n in sorted(counts.items())))
+        for r in rows:
+            if r["status"] in ("missing", "damaged"):
+                print(f"{r['status'].upper()}: {r['ticker']} {r['form']} filed {r['filing_date']} "
+                      f"{r['file']}: {r['note']}")
+        return rows, 1 if counts["missing"] or counts["damaged"] \
+            or counts["no text"] else 0
+    finish(options, search if options.command == "find" else convert_all)
 
 
 if __name__ == "__main__":

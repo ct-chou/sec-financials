@@ -76,7 +76,7 @@ class Commands(unittest.TestCase):
 
     def held(self):
         return {f["accession_number"] for f in d.read_csv(self.data / "filings.csv")
-                if f["downloaded"]}
+                if f["downloaded"] == "yes"}
 
     def list_from(self, day, *arguments):
         with mock.patch.object(d, "years_ago", return_value=day):
@@ -163,18 +163,35 @@ class Commands(unittest.TestCase):
         self.run_command("list", "NFLX")
         printed, stopped = self.run_command("get", "NFLX", "--types", "standard")
         self.assertIn("FAILED", printed)
-        self.assertIn("1 filings were not downloaded", stopped)
+        self.assertIn("1 filings were not downloaded completely", stopped)
         self.assertEqual(len(self.held()), len(FILINGS) - 1)
-        self.sec.broken = set()
+        self.assertEqual([f["downloaded"] for f in d.read_csv(self.data / "filings.csv")
+                          if f["accession_number"] == first["accession_number"]], ["part"])
+        broken, self.sec.broken, self.sec.asked = self.sec.broken, set(), []
         self.assertIsNone(self.run_command("get", "NFLX", "--types", "standard")[1])
+        self.assertEqual(set(self.sec.asked), broken)  # only what failed
         self.assertEqual(len(self.held()), len(FILINGS))
 
-    def test_deleted_file_is_fetched_again(self):
+    def test_deleted_file_is_fetched_again_only_if_the_filing_is_named(self):
         self.run_command("list", "NFLX")
         self.run_command("get", "NFLX", "--types", "earnings")
         lost = next(self.data.glob("raw/NFLX/*/ex991*"))
         lost.unlink()
+        self.assertIsNone(self.run_command("verify")[1])  # removed is not damaged
+        self.sec.asked = []
+        printed, stopped = self.run_command("get", "NFLX", "--types", "earnings")
+        self.assertIsNone(stopped)
+        self.assertIn("1 removed", printed)
+        self.assertFalse(lost.exists())
+        self.run_command("get", "NFLX", "--numbers", lost.parent.name)
+        self.assertTrue(lost.exists())
+        self.assertEqual([u.rsplit("/", 1)[1] for u in self.sec.asked], [lost.name])
+        for path in list(lost.parent.iterdir()):
+            path.unlink()  # the whole filing
+        self.sec.asked = []
         self.run_command("get", "NFLX", "--types", "earnings")
+        self.assertEqual((self.sec.asked, list(lost.parent.iterdir())), ([], []))
+        self.run_command("get", "NFLX", "--numbers", lost.parent.name)
         self.assertTrue(lost.exists())
 
     def test_large_request_needs_yes(self):
@@ -206,29 +223,6 @@ class Commands(unittest.TestCase):
         self.assertEqual(row["expected_sha256"], row["new_sha256"])
         self.assertNotIn(row["kept_as"], d.Archive(self.data).entries)
         self.assertIsNone(self.run_command("verify")[1])
-
-    def test_one_more_file_is_fetched_without_the_rest(self):
-        annual = next(f for f in FILINGS if f["form"] == "10-K")
-        number = annual["accession_number"]
-        self.run_command("list", "NFLX")
-        request = ("get", "NFLX", "--numbers", number, "--files", "R3.htm")
-        self.assertIn("filing itself first", self.run_command(*request)[1])
-        self.run_command("get", "NFLX", "--numbers", number)
-        path = self.data / "raw/NFLX" / number / "R3.htm"
-        archive = d.Archive(self.data)
-        path.unlink()
-        del archive.entries[f"NFLX/{number}/R3.htm"]
-        d.write_csv(self.data / "raw/manifest.csv", d.MANIFEST_FIELDS,
-                    archive.entries.values())
-        self.sec.asked = []
-        self.assertIsNone(self.run_command(*request)[1])
-        self.assertTrue(path.exists())
-        self.assertEqual([u.rsplit("/", 1)[1] for u in self.sec.asked], ["R3.htm"])
-        self.assertEqual([r["saved_file"] for r in d.read_csv(self.data / "raw/added.csv")],
-                         [f"NFLX/{number}/R3.htm"])
-        self.run_command(*request)
-        self.assertEqual(len(self.sec.asked), 1)
-        self.assertIn("no file named", self.run_command(*request[:-1], "R999.htm")[1])
 
     def test_requests_that_cannot_be_met(self):
         self.assertIn("lists no company", self.run_command("list", "ZZZZ")[1])
