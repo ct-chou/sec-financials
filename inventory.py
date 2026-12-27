@@ -127,7 +127,7 @@ class Inventory:
         row = dict.fromkeys(ITEM_FIELDS, "")
         row.update({k: self.filing[k] for k in ("ticker", "accession_number", "form",
                                                 "period_end")})
-        row.update(item_id=f"{accession}/{key}", item=item, retrieval="not listed")
+        row.update(item_id=f"{accession}/{key}", item=item, retrieval="no page")
         if name:
             entry = self.archive.find(f"{self.folder}/{name}")
             row.update(location=name, url=filing_url(self.filing) + name,
