@@ -295,6 +295,38 @@ class Corruption(unittest.TestCase):
                 '<g:B contextRef="c" unitRef="u"> 5 </g:B></x>').encode())
             self.assertEqual(set(filing.facts), {"g_B"})
 
+    def test_text_facts_are_not_treated_as_numbers(self):
+        page = page_named(NFLX, "balance sheets")
+        first = next(r for r in s.process(FILINGS[NFLX])[0] if r["page"] == page
+                     and r["row_type"] == "value")
+        text = page_text(NFLX, page).replace(first["displayed"], "some-standard:Name", 1)
+        for texts, expected in (({first["tag"]}, ("text", "")),
+                                (set(), ("value", "flagged"))):
+            rows, _ = s.process(Altered(NFLX, {page: text}, texts=texts))
+            row = next(r for r in rows if r["displayed"] == "some-standard:Name")
+            self.assertEqual((row["row_type"], row["check_status"]), expected)
+            self.assertEqual(row["value"], "")
+
+    def test_only_a_declared_number_word_is_zero(self):
+        words = {"format": "ixt-sec:numwordsen"}
+        self.assertEqual(s.printed_value(words, "no"), 0)
+        self.assertIsNone(s.printed_value(words, "several"))
+        self.assertIsNone(s.printed_value({}, "no"))
+
+    def test_row_repeated_without_a_date_is_ambiguous(self):
+        page = page_named(NFLX, "of stockholders")
+        text = page_text(NFLX, page)
+        row = next(r for r in re.findall(r"<tr class=.*?</tr>", text, re.S)
+                   if "us-gaap_StockholdersEquity" in r and re.search(r"\d,\d{3}", r))
+        label = re.search(r">([^<>]*(?:<[^>]*>)?[^<>]* at [A-Z][a-z]+\.? \d+, \d{4})<", row)[1]
+        text = text.replace(row, row + row.replace(label, "Adoption of a new standard"), 1)
+        rows, _ = s.process(Altered(NFLX, {page: text}))
+        repeated = [r for r in values(rows) if r["label"] == "Adoption of a new standard"]
+        self.assertTrue(repeated)
+        self.assertEqual({(r["check_status"], r["value"]) for r in repeated},
+                         {("ambiguous", "")})
+        self.assertTrue(all(r["displayed"] for r in repeated))
+
     def test_order_can_be_left_out(self):
         text = FILINGS[NFLX].read(download.data_files(download.filing_documents(
             FILINGS[NFLX].read(download.header_name(FILINGS[NFLX].info))))["pre"])

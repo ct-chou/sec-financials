@@ -8,6 +8,7 @@ and presents it as it was filed. You also choose where the files are kept.
 | `download.py` | Lists what is available and downloads what you choose. The only one that goes online. |
 | `statements.py` | Collects every financial statement in each 10-K and 10-Q. |
 | `documents.py` | Makes searchable text copies of the documents, and searches them. |
+| `inventory.py` | Lists everything in each filing, what was captured, what was not, and why. |
 
 **Principle:** present what was filed, as it was filed. If something is ambiguous, label
 it `ambiguous` and stop there: no diagnosis, no company-specific rule, no guess. An agent
@@ -62,11 +63,13 @@ you the number. Add `--yes` to go ahead.
 **Later, for updates,** run the same two commands. `list` with no company checks every
 company you have listed, and `get` skips whatever you already have.
 
-Then collect the statements, make the text copies and search:
+Then collect the statements, make the text copies, list what was and was not captured, and
+search:
 
 ```bash
 python3 statements.py NKE
 python3 documents.py
+python3 inventory.py NKE
 python3 documents.py find "operating margin" --ticker NKE
 ```
 
@@ -84,8 +87,23 @@ amendments. Images are linked, not downloaded. Call transcripts are not collecte
 A filing is never downloaded twice. If a download is interrupted, or a file is deleted,
 run the same command again and only the missing filings are fetched.
 
-Ten years of the `standard` group for Nike is 101 filings: about 7 minutes and 290 MB. One year of JPMorgan Chase
-is 10 filings: under a minute and 118 MB. Listing takes a few seconds.
+To fetch one more file from a filing you have, such as a page listed in the inventory:
+
+```bash
+python3 download.py get NFLX --numbers 0001065280-22-000036 --files R3.htm
+```
+
+To check every saved file for damage, without going online:
+
+```bash
+python3 download.py verify
+```
+
+`get` also checks the filings you ask for. A damaged file is reported, kept under another
+name and downloaded again; `raw/replaced.csv` records it.
+
+Ten years of the `standard` group for Nike is 101 filings: about 7 minutes and 290 MB. One
+year of JPMorgan Chase is 10 filings: under a minute and 118 MB. Listing takes seconds.
 
 ## The data folder
 
@@ -98,17 +116,27 @@ is 10 filings: under a minute and 118 MB. Listing takes a few seconds.
 | `output/statements/<ticker>/` | One CSV of statements per filing, and one of checks |
 | `output/text/<ticker>/` | Text copies, for searching only |
 | `output/documents.csv` | Every document, with its link and status |
+| `output/inventory/<ticker>/` | One CSV per filing: every document, SEC page and table |
+| `output/inventory.csv` | Counts for each filing |
 
 ## Statements
 
-The source is the set of statement pages the SEC makes for each filing. Each filled cell
-is a row:
+The source is the set of statement pages the SEC makes for each 10-K and 10-Q. A page is
+used if either of the SEC's two labels, its menu category or the type in its long name,
+says it is a statement. Other forms, such as a foreign company's 20-F, are not extracted.
+
+**A clean result covers only the pages that were read.** The `coverage` check says how many
+were. A statement page that was not downloaded is `missing`, with the command to fetch it.
+
+Each filled cell is a row:
 
 - `displayed` is the text on the page. `value` is that number in full, with the printed
   sign. `filed_value` is the company's tagged figure, whose sign can differ.
 - `check_status` is `passed`, `flagged` (the number differs from the filed data or could
   not be read) or `ambiguous` (it does not lead to exactly one filed figure; `displayed`
   is kept and `value` is blank).
+- `row_type` is `text`, with no value or status, if the company filed the cell as text and
+  not as a number, such as the name of an accounting standard.
 - `row`, `column`, `level`, `section` and `column_heading` keep the layout.
 - `dimensions` is blank for whole-company figures. The same tag can appear twice on a
   page, so do not look figures up by tag alone.
@@ -124,6 +152,24 @@ Agreement shows that figures were copied correctly, not that the company tagged 
 correctly. Labels can carry additions by the SEC, such as "(in shares)".
 
 Many ambiguous numbers in one filing suggest a reading error in the code. Report those.
+
+## Inventory
+
+`output/inventory/<ticker>/<accession>.csv` has a row for each document in the filing, each
+entry in the SEC's list of pages, and each table in the HTML documents. `item_id` stays the
+same on every run.
+
+- `retrieval`, `inspection` and `extraction` say whether an item was downloaded, looked
+  into and captured. `reason` says why not. `text copy` means searchable text only, not
+  figures.
+- `not_extracted` counts the numbers on a page that have no value; `reason` names the rows.
+- `tables_inside` is `unknown`, never zero, for what cannot be inspected: images, PDFs,
+  plain text, spreadsheets and anything not downloaded.
+- `related` shows which statement pages hold a table's tagged numbers. With no tagged
+  numbers it is `unknown`. The same number can be on several pages, so it is a pointer,
+  not proof that two tables are the same.
+- Tables include those used only for layout. `rows`, `numbers`, `label` and `detail` (the
+  first lines) help to tell them apart. A table inside another is counted with it.
 
 ## Documents
 
@@ -144,7 +190,8 @@ python3 -m unittest discover -s tests -t .
 They run offline on the filings in `tests/data` (12 MB; for new cases add a short extract,
 not a whole filing). `tests/answer_key.csv` holds figures
 copied by hand from Netflix and JPMorgan Chase filings; never edit it to make a test pass.
-[Financial-Data-Pilot.md](Financial-Data-Pilot.md) is the plan for the original pilot,
+[docs/comparison-tool.md](docs/comparison-tool.md) proposes a tool for comparing filings;
+it is not built. [Financial-Data-Pilot.md](Financial-Data-Pilot.md) is the plan for the original pilot,
 which this tool has replaced.
 
 ## Licence and disclaimer
